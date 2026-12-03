@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_coming_soon_tag">Bientôt disponible</string>
+    <string name="action_confirm">OK</string>
+    <string name="settings_about">À propos</string>
+    <string name="notification_channel_name">Contrôles de lecture</string>
+    <string name="action_more">Plus d\'actions</string>
+    <string name="album_play_all">Tout écouter</string>
+    <string name="permissions_title">Autorisations et utilisation</string>
+</resources>

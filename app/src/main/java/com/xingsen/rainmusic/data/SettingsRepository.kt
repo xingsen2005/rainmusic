@@ -1,0 +1,166 @@
+package com.xingsen.rainmusic.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.xingsen.rainmusic.data.gesture.GestureAction
+import com.xingsen.rainmusic.data.gesture.GestureId
+import com.xingsen.rainmusic.data.ShortcutAction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class SortMode { TITLE_ASC, ALBUM, ARTIST, DATE_ADDED }
+
+/** 设置状态唯一事实源（DataStore Preferences） */
+data class SettingsUiState(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.SYSTEM,
+    val dynamicColor: Boolean = false,
+    val listSortMode: SortMode = SortMode.TITLE_ASC,
+    val disabledEntryNoticeShown: Boolean = false,
+    val quickButtons: QuickButtonConfig = QuickButtonConfig.Default,
+    val shortcuts: ShortcutConfig = ShortcutConfig.Default
+)
+
+class SettingsRepository(private val context: Context) {
+
+    val state: Flow<SettingsUiState> = context.settingsDataStore.data.map { prefs ->
+        SettingsUiState(
+            themeMode = runCatching {
+                ThemeMode.valueOf(prefs[KEY_THEME_MODE] ?: ThemeMode.SYSTEM.name)
+            }.getOrDefault(ThemeMode.SYSTEM),
+            language = AppLanguage.fromName(prefs[KEY_LANGUAGE]),
+            dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: false,
+            listSortMode = runCatching {
+                SortMode.valueOf(prefs[KEY_SORT_MODE] ?: SortMode.TITLE_ASC.name)
+            }.getOrDefault(SortMode.TITLE_ASC),
+            disabledEntryNoticeShown = prefs[KEY_DISABLED_NOTICE] ?: false,
+            quickButtons = readQuickButtons(prefs),
+            shortcuts = readShortcuts(prefs)
+        )
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) = edit { it[KEY_THEME_MODE] = mode.name }
+    suspend fun setLanguage(language: AppLanguage) = edit { it[KEY_LANGUAGE] = language.name }
+    suspend fun setDynamicColor(enabled: Boolean) = edit { it[KEY_DYNAMIC_COLOR] = enabled }
+    suspend fun setSortMode(mode: SortMode) = edit { it[KEY_SORT_MODE] = mode.name }
+    suspend fun markDisabledNoticeShown() = edit { it[KEY_DISABLED_NOTICE] = true }
+
+    // ---------- 侧边快捷功能按钮 ----------
+
+    suspend fun setQuickButtonsEnabled(enabled: Boolean) =
+        edit { it[KEY_QUICK_ENABLED] = enabled }
+
+    /**
+     * 设置左侧或右侧槽位的动作。
+     *
+     * 这里**不**强行互斥校验，而是靠调用方（选择器）过滤掉另一侧已占用的动作；
+     * 落盘前统一 [QuickButtonConfig.sanitized]，防止旧数据或并发写入留下两个相同按钮。
+     */
+    suspend fun setQuickAction(leftSide: Boolean, action: QuickAction) = edit { prefs ->
+        prefs[if (leftSide) KEY_QUICK_LEFT else KEY_QUICK_RIGHT] = action.name
+    }
+
+    // ---------- 桌面长按快捷菜单 ----------
+
+    suspend fun setShortcutsEnabled(enabled: Boolean) =
+        edit { it[KEY_SHORTCUTS_ENABLED] = enabled }
+
+    suspend fun setShortcutOrder(order: List<ShortcutAction>) =
+        edit { it[KEY_SHORTCUTS_ORDER] = order.joinToString(",") { action -> action.name } }
+
+    // ---------- 播放模式 ----------
+
+    /** 播放模式单独暴露，避免切歌模式变化触发整页设置重组 */
+    val playMode: Flow<PlayMode> = context.settingsDataStore.data.map { prefs ->
+        PlayMode.fromName(prefs[KEY_PLAY_MODE]) ?: PlayMode.LIST_LOOP
+    }
+
+    suspend fun setPlayMode(mode: PlayMode) = edit { it[KEY_PLAY_MODE] = mode.name }
+
+    /** 手势绑定（11 项，缺省值来自原型）。单独暴露成 Flow，避免手势改动触发整页重组 */
+    val gestures: Flow<Map<GestureId, GestureAction>> =
+        context.settingsDataStore.data.map { prefs -> readGestures(prefs) }
+
+    suspend fun setGesture(id: GestureId, action: GestureAction) {
+        // 拦截非法组合：读盘时也会再校验一次，防止历史数据或手工改库带进无效绑定
+        if (!id.supports(action)) return
+        edit { it[GESTURE_KEYS.getValue(id)] = action.name }
+    }
+
+    /** 恢复默认设置：只重置设置项，不动收藏与媒体库 */
+    suspend fun resetToDefaults() = edit { prefs ->
+        prefs.remove(KEY_THEME_MODE)
+        prefs.remove(KEY_LANGUAGE)
+        prefs.remove(KEY_DYNAMIC_COLOR)
+        prefs.remove(KEY_SORT_MODE)
+        prefs.remove(KEY_DISABLED_NOTICE)
+        prefs.remove(KEY_QUICK_ENABLED)
+        prefs.remove(KEY_QUICK_LEFT)
+        prefs.remove(KEY_QUICK_RIGHT)
+        prefs.remove(KEY_SHORTCUTS_ENABLED)
+        prefs.remove(KEY_SHORTCUTS_ORDER)
+        prefs.remove(KEY_PLAY_MODE)
+        GESTURE_KEYS.values.forEach { prefs.remove(it) }
+    }
+
+    private fun readGestures(prefs: Preferences): Map<GestureId, GestureAction> {
+        val defaults = GestureId.defaults()
+        return GestureId.entries.associateWith { id ->
+            val stored = GestureAction.fromName(prefs[GESTURE_KEYS.getValue(id)])
+            if (stored != null && id.supports(stored)) stored else defaults.getValue(id)
+        }
+    }
+
+    private fun readShortcuts(prefs: Preferences): ShortcutConfig {
+        val defaults = ShortcutConfig.Default
+        val stored = prefs[KEY_SHORTCUTS_ORDER]
+        val order = if (stored.isNullOrBlank()) {
+            defaults.order
+        } else {
+            stored.split(',').mapNotNull(ShortcutAction::fromName)
+        }
+        return ShortcutConfig(
+            enabled = prefs[KEY_SHORTCUTS_ENABLED] ?: defaults.enabled,
+            order = order
+        ).sanitized()
+    }
+
+    private fun readQuickButtons(prefs: Preferences): QuickButtonConfig {
+        val defaults = QuickButtonConfig.Default
+        return QuickButtonConfig(
+            enabled = prefs[KEY_QUICK_ENABLED] ?: defaults.enabled,
+            left = QuickAction.fromName(prefs[KEY_QUICK_LEFT]) ?: defaults.left,
+            right = QuickAction.fromName(prefs[KEY_QUICK_RIGHT]) ?: defaults.right
+        ).sanitized()
+    }
+
+    private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        context.settingsDataStore.edit { prefs -> block(prefs) }
+    }
+
+    companion object {
+        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        private val KEY_LANGUAGE = stringPreferencesKey("language")
+        private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        private val KEY_SORT_MODE = stringPreferencesKey("sort_mode")
+        private val KEY_DISABLED_NOTICE = booleanPreferencesKey("disabled_notice_shown")
+        private val KEY_QUICK_ENABLED = booleanPreferencesKey("quick_buttons_enabled")
+        private val KEY_QUICK_LEFT = stringPreferencesKey("quick_button_left")
+        private val KEY_QUICK_RIGHT = stringPreferencesKey("quick_button_right")
+        private val KEY_SHORTCUTS_ENABLED = booleanPreferencesKey("shortcuts_enabled")
+        private val KEY_SHORTCUTS_ORDER = stringPreferencesKey("shortcuts_order")
+        private val KEY_PLAY_MODE = stringPreferencesKey("play_mode")
+
+        /** 手势 → 存储键，一次性建好，避免每次读盘都新建 Key 对象 */
+        private val GESTURE_KEYS: Map<GestureId, Preferences.Key<String>> =
+            GestureId.entries.associateWith { stringPreferencesKey("gesture_${it.storageKey}") }
+    }
+}

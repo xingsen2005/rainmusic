@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 系统主题由 AppCompat 无关的 Material 主题承载；Compose 内由 RainMusicTheme 控制 -->
+    <style name="Theme.RainMusic" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface_tint</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- 深浅色由 Compose 的 RainMusicTheme 自己管理；关掉系统/厂商的强制深色，
+             否则 MIUI 等会把整个界面再叠一层反色遮罩，颜色全糊 -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

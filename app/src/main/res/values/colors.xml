@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface_tint">#F5F6F8</color>
+    <color name="card">#FFFFFF</color>
+    <color name="primary">#0A59F7</color>
+    <color name="error_text">#D32F2F</color>
+    <color name="secondary_text">#757575</color>
+    <!-- 启动图标底色：素材为透明 PNG，统一垫白色圆角底 -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

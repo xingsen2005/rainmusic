@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_name">Playback controls</string>
+    <string name="settings_coming_soon_tag">Coming soon</string>
+    <string name="settings_coming_soon_group_hint">Greyed-out features will be available in a future release</string>
+    <string name="ui_disabled_hint">Greyed-out features will be available in a future release</string>
+    <string name="gesture_scope_player">All other gestures work only on the Now Playing screen</string>
+    <string name="action_more">More actions</string>
+    <string name="section_hot_songs">Popular songs</string>
+    <string name="songinfo_created">Date added</string>
+    <string name="action_play_queue">Playback queue</string>
+</resources>
