@@ -266,6 +266,7 @@ fun PlayerScreen(
                         LyricsView(
                             lines = lyrics,
                             positionMs = queue.positionMs,
+                            appearance = settingsState.appearance,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = Space.gutterWide)

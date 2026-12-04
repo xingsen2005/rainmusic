@@ -5,7 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.xingsen.rainmusic.data.gesture.GestureAction
 import com.xingsen.rainmusic.data.gesture.GestureId
@@ -26,7 +29,9 @@ data class SettingsUiState(
     val listSortMode: SortMode = SortMode.TITLE_ASC,
     val disabledEntryNoticeShown: Boolean = false,
     val quickButtons: QuickButtonConfig = QuickButtonConfig.Default,
-    val shortcuts: ShortcutConfig = ShortcutConfig.Default
+    val shortcuts: ShortcutConfig = ShortcutConfig.Default,
+    val appearance: LyricAppearance = LyricAppearance.Default,
+    val nav: NavConfig = NavConfig.Default
 )
 
 class SettingsRepository(private val context: Context) {
@@ -43,7 +48,9 @@ class SettingsRepository(private val context: Context) {
             }.getOrDefault(SortMode.TITLE_ASC),
             disabledEntryNoticeShown = prefs[KEY_DISABLED_NOTICE] ?: false,
             quickButtons = readQuickButtons(prefs),
-            shortcuts = readShortcuts(prefs)
+            shortcuts = readShortcuts(prefs),
+            appearance = readAppearance(prefs),
+            nav = readNav(prefs)
         )
     }
 
@@ -76,6 +83,32 @@ class SettingsRepository(private val context: Context) {
     suspend fun setShortcutOrder(order: List<ShortcutAction>) =
         edit { it[KEY_SHORTCUTS_ORDER] = order.joinToString(",") { action -> action.name } }
 
+    // ---------- 主题色与歌词外观 ----------
+
+    suspend fun setThemeColor(argb: Long) = edit { it[KEY_APPEARANCE_THEME] = argb }
+
+    suspend fun setUncoveredColor(argb: Long) = edit { it[KEY_APPEARANCE_UNCOVERED] = argb }
+
+    suspend fun setCoveredColor(argb: Long) = edit { it[KEY_APPEARANCE_COVERED] = argb }
+
+    suspend fun setLyricStrokeEnabled(enabled: Boolean) =
+        edit { it[KEY_APPEARANCE_STROKE_ENABLED] = enabled }
+
+    suspend fun setStrokeColor(argb: Long) = edit { it[KEY_APPEARANCE_STROKE_COLOR] = argb }
+
+    suspend fun setStrokeAlpha(alpha: Float) = edit {
+        it[KEY_APPEARANCE_STROKE_ALPHA] = alpha.coerceIn(0f, 1f)
+    }
+
+    // ---------- 底栏 Tab 顺序与可见性 ----------
+
+    /** 整体写入（排序页每次拖拽落定后调用一次，避免 order / visible 分两次写出现中间态） */
+    suspend fun setNavConfig(config: NavConfig) = edit { prefs ->
+        val safe = config.sanitized()
+        prefs[KEY_NAV_ORDER] = safe.order.joinToString(",") { it.name }
+        prefs[KEY_NAV_VISIBLE] = safe.visible.map { it.name }.toSet()
+    }
+
     // ---------- 播放模式 ----------
 
     /** 播放模式单独暴露，避免切歌模式变化触发整页设置重组 */
@@ -107,6 +140,14 @@ class SettingsRepository(private val context: Context) {
         prefs.remove(KEY_QUICK_RIGHT)
         prefs.remove(KEY_SHORTCUTS_ENABLED)
         prefs.remove(KEY_SHORTCUTS_ORDER)
+        prefs.remove(KEY_APPEARANCE_THEME)
+        prefs.remove(KEY_APPEARANCE_UNCOVERED)
+        prefs.remove(KEY_APPEARANCE_COVERED)
+        prefs.remove(KEY_APPEARANCE_STROKE_ENABLED)
+        prefs.remove(KEY_APPEARANCE_STROKE_COLOR)
+        prefs.remove(KEY_APPEARANCE_STROKE_ALPHA)
+        prefs.remove(KEY_NAV_ORDER)
+        prefs.remove(KEY_NAV_VISIBLE)
         prefs.remove(KEY_PLAY_MODE)
         GESTURE_KEYS.values.forEach { prefs.remove(it) }
     }
@@ -117,6 +158,18 @@ class SettingsRepository(private val context: Context) {
             val stored = GestureAction.fromName(prefs[GESTURE_KEYS.getValue(id)])
             if (stored != null && id.supports(stored)) stored else defaults.getValue(id)
         }
+    }
+
+    private fun readAppearance(prefs: Preferences): LyricAppearance {
+        val d = LyricAppearance.Default
+        return LyricAppearance(
+            themeColor = prefs[KEY_APPEARANCE_THEME] ?: d.themeColor,
+            uncoveredColor = prefs[KEY_APPEARANCE_UNCOVERED] ?: d.uncoveredColor,
+            coveredColor = prefs[KEY_APPEARANCE_COVERED] ?: d.coveredColor,
+            strokeEnabled = prefs[KEY_APPEARANCE_STROKE_ENABLED] ?: d.strokeEnabled,
+            strokeColor = prefs[KEY_APPEARANCE_STROKE_COLOR] ?: d.strokeColor,
+            strokeAlpha = prefs[KEY_APPEARANCE_STROKE_ALPHA] ?: d.strokeAlpha
+        )
     }
 
     private fun readShortcuts(prefs: Preferences): ShortcutConfig {
@@ -131,6 +184,29 @@ class SettingsRepository(private val context: Context) {
             enabled = prefs[KEY_SHORTCUTS_ENABLED] ?: defaults.enabled,
             order = order
         ).sanitized()
+    }
+
+    /**
+     * 读底栏配置。
+     *
+     * 顺序键缺失（老版本升级上来）时用默认顺序；可见集合键缺失时用默认可见集合。
+     * 两者任一为脏数据都交给 [NavConfig.sanitized] 兜底，不让"底栏空了"成为可能。
+     */
+    private fun readNav(prefs: Preferences): NavConfig {
+        val defaults = NavConfig.Default
+        val storedOrder = prefs[KEY_NAV_ORDER]
+        val order = if (storedOrder.isNullOrBlank()) {
+            defaults.order
+        } else {
+            storedOrder.split(',').mapNotNull(NavTab::fromName)
+        }
+        val storedVisible = prefs[KEY_NAV_VISIBLE]
+        val visible = if (storedVisible.isNullOrEmpty()) {
+            defaults.visible
+        } else {
+            storedVisible.mapNotNull(NavTab::fromName).toSet()
+        }
+        return NavConfig(order = order, visible = visible).sanitized()
     }
 
     private fun readQuickButtons(prefs: Preferences): QuickButtonConfig {
@@ -157,6 +233,15 @@ class SettingsRepository(private val context: Context) {
         private val KEY_QUICK_RIGHT = stringPreferencesKey("quick_button_right")
         private val KEY_SHORTCUTS_ENABLED = booleanPreferencesKey("shortcuts_enabled")
         private val KEY_SHORTCUTS_ORDER = stringPreferencesKey("shortcuts_order")
+        private val KEY_APPEARANCE_THEME = longPreferencesKey("appearance_theme_color")
+        private val KEY_APPEARANCE_UNCOVERED = longPreferencesKey("appearance_uncovered_color")
+        private val KEY_APPEARANCE_COVERED = longPreferencesKey("appearance_covered_color")
+        private val KEY_APPEARANCE_STROKE_ENABLED =
+            booleanPreferencesKey("appearance_stroke_enabled")
+        private val KEY_APPEARANCE_STROKE_COLOR = longPreferencesKey("appearance_stroke_color")
+        private val KEY_APPEARANCE_STROKE_ALPHA = floatPreferencesKey("appearance_stroke_alpha")
+        private val KEY_NAV_ORDER = stringPreferencesKey("nav_order")
+        private val KEY_NAV_VISIBLE = stringSetPreferencesKey("nav_visible")
         private val KEY_PLAY_MODE = stringPreferencesKey("play_mode")
 
         /** 手势 → 存储键，一次性建好，避免每次读盘都新建 Key 对象 */

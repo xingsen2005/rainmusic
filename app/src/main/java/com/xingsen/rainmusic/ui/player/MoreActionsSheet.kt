@@ -45,9 +45,8 @@ import com.xingsen.rainmusic.util.CoverKind
 /**
  * 更多操作底部弹窗（原型：白色底 + 歌曲卡片 + 菜单卡片 + 圆形关闭按钮）。
  *
- * MVP 覆盖：下一首播放 / 艺术家 / 专辑 / 歌曲信息 / 定时停止。
- * 「添加至歌单」「隐藏歌曲」「永久删除」依赖歌单模型与二次确认流程，
- * 属后续阶段（见 docs/ARCHITECTURE.md 范围说明）。
+ * 覆盖：下一首播放 / 艺术家 / 专辑 / 歌曲信息 / 定时停止 / 隐藏歌曲。
+ * 「添加至歌单」「永久删除」依赖歌单模型与二次确认流程，属后续阶段。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,7 +56,9 @@ fun MoreActionsSheet(
     timer: SleepTimerController,
     onDismiss: () -> Unit,
     onArtistClick: () -> Unit,
-    onAlbumClick: () -> Unit
+    onAlbumClick: () -> Unit,
+    isHidden: Boolean = false,
+    onToggleHidden: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showSongInfo by remember { mutableStateOf(false) }
@@ -147,6 +148,17 @@ fun MoreActionsSheet(
                     ActionItem(stringResource(R.string.label_album, song.displayAlbum), AppIcons.albumsOn, neutral, onAlbumClick)
                     ActionItem(stringResource(R.string.sheet_song_info), AppIcons.info, neutral) { showSongInfo = true }
                     ActionItem(stringResource(R.string.sheet_sleep_timer), AppIcons.timer, neutral) { showSleepTimer = true }
+                    // 隐藏是"从所有列表里消失"，不是删除；图标刻意用 visibility 而不是垃圾桶
+                    ActionItem(
+                        label = stringResource(
+                            if (isHidden) R.string.action_unhide_song else R.string.action_hide_song
+                        ),
+                        icon = if (isHidden) AppIcons.hiddenSongsOn else AppIcons.hiddenSongs,
+                        tint = neutral
+                    ) {
+                        onToggleHidden()
+                        onDismiss()
+                    }
                 }
             }
         }

@@ -15,15 +15,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xingsen.rainmusic.data.FavoritesRepository
+import com.xingsen.rainmusic.data.HiddenSongsRepository
+import com.xingsen.rainmusic.data.NavTab
+import com.xingsen.rainmusic.data.PlayStatsRepository
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.data.ShortcutPublisher
@@ -39,29 +44,35 @@ import com.xingsen.rainmusic.ui.library.AlbumDetailScreen
 import com.xingsen.rainmusic.ui.library.AlbumListScreen
 import com.xingsen.rainmusic.ui.library.ArtistDetailScreen
 import com.xingsen.rainmusic.ui.library.ArtistListScreen
+import com.xingsen.rainmusic.ui.library.FavoritesScreen
+import com.xingsen.rainmusic.ui.library.GenreDetailScreen
+import com.xingsen.rainmusic.ui.library.GenreListScreen
+import com.xingsen.rainmusic.ui.library.HiddenSongsScreen
 import com.xingsen.rainmusic.ui.library.SearchScreen
 import com.xingsen.rainmusic.ui.library.SongListScreen
+import com.xingsen.rainmusic.ui.library.StatsScreen
 import com.xingsen.rainmusic.ui.player.EqualizerScreen
 import com.xingsen.rainmusic.ui.player.MoreActionsSheet
 import com.xingsen.rainmusic.ui.player.PlayerScreen
 import com.xingsen.rainmusic.ui.settings.AboutScreen
+import com.xingsen.rainmusic.ui.settings.BottomBarOrderScreen
 import com.xingsen.rainmusic.ui.settings.GestureSettingsScreen
 import com.xingsen.rainmusic.ui.settings.LicensesScreen
 import com.xingsen.rainmusic.ui.settings.LongPressShortcutsScreen
 import com.xingsen.rainmusic.ui.settings.PermissionsScreen
-import com.xingsen.rainmusic.ui.settings.PersonalizeSettingsScreen
 import com.xingsen.rainmusic.ui.settings.QuickButtonSettingsScreen
 import com.xingsen.rainmusic.ui.settings.SettingsScreen
 import com.xingsen.rainmusic.ui.settings.UiSettingsScreen
 import com.xingsen.rainmusic.ui.theme.RainMusicTheme
 import com.xingsen.rainmusic.ui.theme.resolveDark
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
+import kotlinx.coroutines.launch
 
 /**
  * 应用根 Composable：主 Tab 导航 + 详情页回退栈 + 全局弹窗。
  *
  * 导航模型：
- * - 5 个主 Tab 由 [AppScreen] 表示，状态在 Tab 间共享（[currentTab]）。
+ * - 主 Tab 由 [NavTab] 表示（数量由用户配置决定，1~9 个），状态在 Tab 间共享（[currentTab]）。
  * - 详情页（专辑/艺术家/搜索/设置子页）压入 [detailStack]，返回键逐层弹出。
  * - 详情页展示底部迷你播放条，主 Tab 展示白色胶囊导航（与原型一致）。
  *
@@ -77,12 +88,20 @@ fun RainMusicApp(
     val library: LibraryViewModel = viewModel()
     val context = LocalContext.current
     val favorites = remember { FavoritesRepository(context) }
+    val hidden = remember { HiddenSongsRepository(context) }
+    val stats = remember { PlayStatsRepository(context) }
     val settings = remember { SettingsRepository(context) }
     val timer = remember { SleepTimerController() }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { library.loadLibrary() }
 
-    var currentTab by remember { mutableStateOf<AppScreen>(AppScreen.Songs) }
+    // 外观偏好（跟随系统 / 浅色 / 深色）与底栏配置都要最先读到：底栏可见项决定了
+    // currentTab 的合法取值，晚读会让"当前 Tab 已被隐藏"的瞬间渲染出空页面
+    val settingsState by settings.state.collectAsStateWithLifecycle(SettingsUiState())
+    val visibleTabs = remember(settingsState.nav) { settingsState.nav.sanitized().visibleTabs() }
+
+    var currentTab by remember { mutableStateOf(visibleTabs.firstOrNull() ?: NavTab.SONGS) }
     val detailStack = remember { mutableStateListOf<DetailScreen>() }
     var moreSheetSong by remember { mutableStateOf<Song?>(null) }
 
@@ -105,6 +124,8 @@ fun RainMusicApp(
 
     val albums by library.albums.collectAsStateWithLifecycle()
     val artists by library.artists.collectAsStateWithLifecycle()
+    val genres by library.genres.collectAsStateWithLifecycle()
+    val hiddenIds by library.hiddenIds.collectAsStateWithLifecycle()
 
     fun pushDetail(detail: DetailScreen) {
         detailStack.add(detail)
@@ -120,8 +141,11 @@ fun RainMusicApp(
 
     val topDetail = detailStack.lastOrNull()
 
-    // 外观偏好（跟随系统 / 浅色 / 深色）。设置页写入后这里整体重算一次
-    val settingsState by settings.state.collectAsStateWithLifecycle(SettingsUiState())
+    // 用户把当前 Tab 隐藏掉之后，停在那个页面等于没有任何入口回来 —— 立刻回落到第一个
+    LaunchedEffect(visibleTabs) {
+        if (currentTab !in visibleTabs) currentTab = visibleTabs.firstOrNull() ?: NavTab.SONGS
+    }
+
     val systemInDark = isSystemInDarkTheme()
     val darkTheme = settingsState.themeMode.resolveDark(systemInDark)
 
@@ -144,7 +168,10 @@ fun RainMusicApp(
         }
     }
 
-    RainMusicTheme(darkTheme = darkTheme) {
+    RainMusicTheme(
+        darkTheme = darkTheme,
+        seedColor = Color(settingsState.appearance.themeColor)
+    ) {
         CompositionLocalProvider(LocalGestureBindings provides gestureBindings) {
             // 绑定「什么都不做」时干脆不注册传感器，省掉持续的采样开销
             ShakeDetector(enabled = shakeAction != GestureAction.NONE) {
@@ -152,6 +179,7 @@ fun RainMusicApp(
             }
 
             AppScaffold(
+                tabs = visibleTabs,
                 currentTab = currentTab,
                 onTabSelected = { tab ->
                     detailStack.clear()
@@ -162,7 +190,7 @@ fun RainMusicApp(
                 controller = controller,
                 onOpenPlayer = {
                     detailStack.clear()
-                    currentTab = AppScreen.Playing
+                    currentTab = NavTab.PLAYING
                 }
             ) {
                 // 在内容 lambda 内重新读取一次，保证 when 的智能转换成立（Kotlin 无法对
@@ -170,20 +198,20 @@ fun RainMusicApp(
                 val detail = detailStack.lastOrNull()
                 if (detail == null) {
                     when (currentTab) {
-                        AppScreen.Songs -> SongListScreen(
+                        NavTab.SONGS -> SongListScreen(
                             library = library,
                             controller = controller,
                             onSearchClick = { pushDetail(DetailScreen.Search) },
                             onSongMore = { moreSheetSong = it }
                         )
 
-                        AppScreen.Albums -> AlbumListScreen(
+                        NavTab.ALBUMS -> AlbumListScreen(
                             library = library,
                             onSearchClick = { pushDetail(DetailScreen.Search) },
                             onAlbumClick = { pushDetail(DetailScreen.AlbumDetail(it.id)) }
                         )
 
-                        AppScreen.Playing -> PlayerScreen(
+                        NavTab.PLAYING -> PlayerScreen(
                             controller = controller,
                             timer = timer,
                             favorites = favorites,
@@ -199,15 +227,48 @@ fun RainMusicApp(
                             }
                         )
 
-                        AppScreen.Artists -> ArtistListScreen(
+                        NavTab.ARTISTS -> ArtistListScreen(
                             library = library,
                             onSearchClick = { pushDetail(DetailScreen.Search) },
                             onArtistClick = { pushDetail(DetailScreen.ArtistDetail(it.id)) }
                         )
 
-                        AppScreen.Settings -> SettingsScreen(
+                        NavTab.FAVORITES -> FavoritesScreen(
+                            library = library,
+                            favorites = favorites,
+                            controller = controller,
+                            onSongMore = { moreSheetSong = it }
+                        )
+
+                        NavTab.GENRES -> GenreListScreen(
+                            library = library,
+                            onGenreClick = {
+                                pushDetail(DetailScreen.GenreDetail(it.id, it.name))
+                            }
+                        )
+
+                        NavTab.STATS -> StatsScreen(
+                            library = library,
+                            stats = stats,
+                            controller = controller,
+                            onSongMore = { moreSheetSong = it },
+                            onAlbumClick = { pushDetail(DetailScreen.AlbumDetail(it.id)) },
+                            onArtistClick = { pushDetail(DetailScreen.ArtistDetail(it.id)) },
+                            onGenreClick = {
+                                pushDetail(DetailScreen.GenreDetail(it.id, it.name))
+                            }
+                        )
+
+                        NavTab.HIDDEN -> HiddenSongsScreen(
+                            library = library,
+                            hidden = hidden,
+                            controller = controller,
+                            onSongMore = { moreSheetSong = it }
+                        )
+
+                        NavTab.SETTINGS -> SettingsScreen(
                             settings = settings,
-                            onBack = { currentTab = AppScreen.Songs },
+                            onBack = { currentTab = NavTab.SONGS },
                             onOpenUi = { pushDetail(DetailScreen.SettingsUi) },
                             onOpenGesture = { pushDetail(DetailScreen.SettingsGesture) },
                             onOpenPermissions = { pushDetail(DetailScreen.SettingsPermissions) },
@@ -263,7 +324,8 @@ fun RainMusicApp(
                             settings = settings,
                             onBack = { popDetail() },
                             onOpenQuickButtons = { pushDetail(DetailScreen.SettingsQuickButtons) },
-                            onOpenPersonalize = { pushDetail(DetailScreen.SettingsPersonalize) }
+                            onOpenShortcuts = { pushDetail(DetailScreen.SettingsShortcuts) },
+                            onOpenBottomBarOrder = { pushDetail(DetailScreen.SettingsBottomBar) }
                         )
 
                         is DetailScreen.SettingsQuickButtons -> QuickButtonSettingsScreen(
@@ -271,15 +333,30 @@ fun RainMusicApp(
                             onBack = { popDetail() }
                         )
 
-                        is DetailScreen.SettingsPersonalize -> PersonalizeSettingsScreen(
-                            onBack = { popDetail() },
-                            onOpenShortcuts = { pushDetail(DetailScreen.SettingsShortcuts) }
-                        )
-
                         is DetailScreen.SettingsShortcuts -> LongPressShortcutsScreen(
                             settings = settings,
                             onBack = { popDetail() }
                         )
+
+                        is DetailScreen.SettingsBottomBar -> BottomBarOrderScreen(
+                            settings = settings,
+                            onBack = { popDetail() }
+                        )
+
+                        is DetailScreen.GenreDetail -> {
+                            val genre = genres.firstOrNull { it.id == detail.genreId }
+                            if (genre == null) {
+                                LaunchedEffect(detail.genreId) { popDetail() }
+                            } else {
+                                GenreDetailScreen(
+                                    genre = genre,
+                                    library = library,
+                                    controller = controller,
+                                    onBack = { popDetail() },
+                                    onSongMore = { moreSheetSong = it }
+                                )
+                            }
+                        }
 
                         is DetailScreen.Equalizer -> EqualizerScreen(
                             onBack = { popDetail() }
@@ -310,6 +387,13 @@ fun RainMusicApp(
                     song = song,
                     controller = controller,
                     timer = timer,
+                    isHidden = hiddenIds.contains(song.id),
+                    onToggleHidden = {
+                        scope.launch {
+                            if (hiddenIds.contains(song.id)) hidden.unhide(song.id)
+                            else hidden.hide(song.id)
+                        }
+                    },
                     onDismiss = { moreSheetSong = null },
                     onArtistClick = {
                         moreSheetSong = null

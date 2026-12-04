@@ -10,6 +10,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.xingsen.rainmusic.data.PlayMode
+import com.xingsen.rainmusic.data.PlayStatsRepository
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.model.Song
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,18 @@ class PlaybackController(private val context: Context) {
 
     /** 只用来读写"播放模式"这一项偏好；DataStore 是进程内单例，多实例不会冲突 */
     private val settings = SettingsRepository(context)
+
+    /** 播放次数统计（统计数据页的数据来源） */
+    private val stats = PlayStatsRepository(context)
+
+    /**
+     * 上一次已经计过数的歌曲 id。
+     *
+     * 用 [onIsPlayingChanged] 而不是 `onMediaItemTransition` 计数：后者在
+     * `setMediaItems` 建队列、拖动进度条、列表变更时都会触发，会把"还没播"的歌算进统计。
+     * 反过来，同一首暂停后继续播不应该再计一次，所以这里记住已计数的 id 做去重。
+     */
+    private var lastCountedSongId: Long? = null
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -65,6 +78,7 @@ class PlaybackController(private val context: Context) {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) countPlayOnce()
             publish()
         }
 
@@ -288,8 +302,15 @@ class PlaybackController(private val context: Context) {
         publish()
     }
 
-    private fun publish() {
-        val c = controller ?: return
+    /** 给当前曲目记一次播放；同一首连续播放期间只记一次 */
+    private fun countPlayOnce() {
+        val id = controller?.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        if (id == lastCountedSongId) return
+        lastCountedSongId = id
+        scope.launch { stats.recordPlay(id) }
+    }
+
+    private fun publish() {        val c = controller ?: return
         val currentMediaId = c.currentMediaItem?.mediaId?.toLongOrNull()
         val index = if (currentMediaId != null) {
             localSongs.indexOfFirst { it.id == currentMediaId }.takeIf { it >= 0 } ?: c.currentMediaItemIndex

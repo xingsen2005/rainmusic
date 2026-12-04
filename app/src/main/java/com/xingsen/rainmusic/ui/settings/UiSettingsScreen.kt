@@ -1,7 +1,10 @@
 package com.xingsen.rainmusic.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -27,12 +31,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,32 +50,42 @@ import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.data.ThemeMode
 import com.xingsen.rainmusic.ui.AppIcons
+import com.xingsen.rainmusic.ui.common.ColorPickerDialog
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.rememberLyricColors
+import com.xingsen.rainmusic.ui.common.toHexRgb
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * 用户界面设置页（原型：4 张卡片）。
  *
- * 已开放：**语言**、**暗黑模式**、**快捷功能按钮**与**个性化设置**（其中长按快捷菜单可用）。
- * 字体、字重、视觉动效、状态栏沉浸仍是设计稿里的未来项，按设置主页既有约定
- * "置灰 + 底部统一说明"，而不是把它们删掉——删掉会让页面与设计稿对不上，
- * 用户也看不出后面会有什么。
+ * 已开放：**语言**、**暗黑模式**、歌词外观、**长按快捷菜单**与**快捷功能按钮**。
+ *
+ * 规划调整：原先单独的「个性化设置」二级页已取消，其全部条目并入本页，
+ * 避免用户为了改一个歌词颜色多点一层。字体与字重按新规划不再实现，相关行与说明一并移除。
+ * 高级视觉动效、状态栏沉浸仍是未来项，按既有约定"置灰 + 底部统一说明"，不删行。
  */
 @Composable
 fun UiSettingsScreen(
     settings: SettingsRepository,
     onBack: () -> Unit,
     onOpenQuickButtons: () -> Unit,
-    onOpenPersonalize: () -> Unit,
+    onOpenShortcuts: () -> Unit,
+    onOpenBottomBarOrder: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by settings.state.collectAsStateWithLifecycle(SettingsUiState())
+    val appearance = state.appearance
+    // 与歌词页共用解析逻辑：默认值跟随主题时，这里显示的就是实际渲染色
+    val lyricColors = rememberLyricColors(appearance)
     var showThemePicker by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
+    var editingColor by remember { mutableStateOf<AppearanceColor?>(null) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -97,12 +115,67 @@ fun UiSettingsScreen(
                 UiHint(stringResource(R.string.ui_language_hint))
             }
 
+            // 歌词外观：点击色值行打开取色器，描边开关与透明度直接落盘
             item {
                 UiCard {
-                    UiRow(
-                        label = stringResource(R.string.ui_personalize),
-                        enabled = true,
-                        onClick = onOpenPersonalize
+                    ColorSettingRow(
+                        label = stringResource(R.string.personalize_theme_color),
+                        color = Color(appearance.themeColor),
+                        onClick = { editingColor = AppearanceColor.THEME }
+                    )
+                    UiDivider()
+                    ColorSettingRow(
+                        label = stringResource(R.string.personalize_uncovered_color),
+                        color = lyricColors.uncovered,
+                        onClick = { editingColor = AppearanceColor.UNCOVERED }
+                    )
+                    UiDivider()
+                    ColorSettingRow(
+                        label = stringResource(R.string.personalize_covered_color),
+                        color = lyricColors.covered,
+                        onClick = { editingColor = AppearanceColor.COVERED }
+                    )
+                    UiDivider()
+                    SwitchSettingRow(
+                        label = stringResource(R.string.personalize_lyric_stroke),
+                        checked = appearance.strokeEnabled,
+                        onCheckedChange = { scope.launch { settings.setLyricStrokeEnabled(it) } }
+                    )
+                    UiDivider()
+                    ColorSettingRow(
+                        label = stringResource(R.string.personalize_stroke_color),
+                        color = Color(appearance.strokeColor),
+                        onClick = { editingColor = AppearanceColor.STROKE }
+                    )
+                    UiDivider()
+                    AlphaSettingRow(
+                        label = stringResource(R.string.personalize_stroke_alpha),
+                        alpha = appearance.strokeAlpha,
+                        onCommit = { scope.launch { settings.setStrokeAlpha(it) } }
+                    )
+                }
+            }
+
+            item {
+                UiCard {
+                    DisabledSwitchRow(
+                        label = stringResource(R.string.personalize_lyric_3d),
+                        checked = true
+                    )
+                    UiDivider()
+                    DisabledSwitchRow(
+                        label = stringResource(R.string.personalize_album_bg),
+                        checked = true
+                    )
+                    UiDivider()
+                    DisabledSliderRow(
+                        label = stringResource(R.string.personalize_lyric_font_size),
+                        value = 0.25f
+                    )
+                    UiDivider()
+                    DisabledSwitchRow(
+                        label = stringResource(R.string.personalize_lyric_center),
+                        checked = false
                     )
                 }
             }
@@ -110,35 +183,17 @@ fun UiSettingsScreen(
             item {
                 UiCard {
                     UiRow(
-                        label = stringResource(R.string.ui_font),
-                        value = stringResource(R.string.ui_font_value),
-                        enabled = false
+                        label = stringResource(R.string.personalize_bottom_bar_order),
+                        enabled = true,
+                        onClick = onOpenBottomBarOrder
                     )
                     UiDivider()
-                    // 字重滑块：这里画出来是为了让"未来项"看起来仍是完整的一组，
-                    // 但整条禁用且用中性灰，不冒充可调
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                        Text(
-                            text = stringResource(R.string.ui_font_weight),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                        Slider(
-                            value = 0.5f,
-                            onValueChange = {},
-                            enabled = false,
-                            // 三个颜色全取同一档灰：M3 禁用态默认会画一段"已填充"的浅色轨道，
-                            // 配合灰色推子看起来像"填了一半然后坏了"，而不是"不可用"。
-                            colors = SliderDefaults.colors(
-                                disabledThumbColor = MaterialTheme.colorScheme.outline,
-                                disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                                disabledInactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
+                    UiRow(
+                        label = stringResource(R.string.shortcuts_title),
+                        enabled = true,
+                        onClick = onOpenShortcuts
+                    )
                 }
-                UiHint(stringResource(R.string.ui_font_hint))
             }
 
             item {
@@ -203,6 +258,42 @@ fun UiSettingsScreen(
             onDismiss = { showLanguagePicker = false }
         )
     }
+
+    editingColor?.let { target ->
+        val current = when (target) {
+            AppearanceColor.THEME -> Color(appearance.themeColor)
+            // 未自定义时打开取色器要落在实际渲染色上，否则改完才发现颜色跳变
+            AppearanceColor.UNCOVERED -> lyricColors.uncovered
+            AppearanceColor.COVERED -> lyricColors.covered
+            AppearanceColor.STROKE -> Color(appearance.strokeColor)
+        }
+        ColorPickerDialog(
+            title = stringResource(target.labelRes),
+            initial = current,
+            onConfirm = { picked ->
+                editingColor = null
+                // Compose Color → ARGB Long：toArgb() 返回有符号 Int，必须清掉高位的符号扩展
+                val argb = picked.toArgb().toLong() and 0xFFFFFFFFL
+                scope.launch {
+                    when (target) {
+                        AppearanceColor.THEME -> settings.setThemeColor(argb)
+                        AppearanceColor.UNCOVERED -> settings.setUncoveredColor(argb)
+                        AppearanceColor.COVERED -> settings.setCoveredColor(argb)
+                        AppearanceColor.STROKE -> settings.setStrokeColor(argb)
+                    }
+                }
+            },
+            onDismiss = { editingColor = null }
+        )
+    }
+}
+
+/** 可编辑的颜色项。顺序即取色器标题的来源，不参与持久化。 */
+private enum class AppearanceColor(@param:StringRes val labelRes: Int) {
+    THEME(R.string.personalize_theme_color),
+    UNCOVERED(R.string.personalize_uncovered_color),
+    COVERED(R.string.personalize_covered_color),
+    STROKE(R.string.personalize_stroke_color)
 }
 
 /** 从 Compose 的 Context 向上找到宿主 Activity（LocalContext 通常是 ContextThemeWrapper） */
@@ -306,6 +397,164 @@ internal fun UiHint(text: String) {
             bottom = 6.dp
         )
     )
+}
+
+/**
+ * 可编辑色值行：名称 + 十六进制值 + 色块，点击进入取色器。
+ * 色块一律描一圈极浅的边——浅色（尤其是纯白）在白色卡片上会直接消失。
+ */
+@Composable
+private fun ColorSettingRow(label: String, color: Color, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.rowMinHeight)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = color.toHexRgb(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 10.dp)
+        )
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(color)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = CircleShape
+                )
+        )
+    }
+}
+
+@Composable
+private fun SwitchSettingRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.rowMinHeight)
+            // 整行点击切开关；Switch 自己不再回调，避免一次点击写两遍
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * 描边透明度：拖动过程只更新本地草稿，松手才落盘。
+ * 每帧都写 DataStore 会让滑块明显跟手性变差，也没必要。
+ */
+@Composable
+private fun AlphaSettingRow(
+    label: String,
+    alpha: Float,
+    onCommit: (Float) -> Unit
+) {
+    var draft by remember(alpha) { mutableFloatStateOf(alpha) }
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(
+                    R.string.appearance_alpha_percent,
+                    (draft * 100).roundToInt()
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Slider(
+            value = draft,
+            onValueChange = { draft = it },
+            onValueChangeFinished = { onCommit(draft) },
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun DisabledSwitchRow(label: String, checked: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.rowMinHeight)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = false,
+            colors = SwitchDefaults.colors(
+                disabledCheckedThumbColor = MaterialTheme.colorScheme.outline,
+                disabledCheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                disabledUncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                disabledUncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant
+            )
+        )
+    }
+}
+
+@Composable
+private fun DisabledSliderRow(label: String, value: Float) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.outline
+        )
+        // 三个颜色全取同一档灰：M3 禁用态默认会画一段"已填充"的浅色轨道，
+        // 配合灰色推子看起来像"填了一半然后坏了"，而不是"不可用"。
+        Slider(
+            value = value,
+            onValueChange = {},
+            enabled = false,
+            colors = SliderDefaults.colors(
+                disabledThumbColor = MaterialTheme.colorScheme.outline,
+                disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                disabledInactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+            ),
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
 }
 
 @StringRes

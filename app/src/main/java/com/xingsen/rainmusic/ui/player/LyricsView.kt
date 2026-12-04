@@ -1,7 +1,8 @@
 package com.xingsen.rainmusic.ui.player
 
 import com.xingsen.rainmusic.R
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,18 +13,32 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.xingsen.rainmusic.data.LyricAppearance
+import com.xingsen.rainmusic.data.LyricLine
+import com.xingsen.rainmusic.ui.common.rememberLyricColors
 
-/** 歌词视图：逐行显示，当前行主色高亮并自动滚动到视图中央 */
+/**
+ * 歌词视图：逐行显示，当前行高亮并自动滚动到视图中央。
+ *
+ * 颜色与描边全部来自 [LyricAppearance]，不再写死 `colorScheme.primary`。
+ * 描边用「同文本叠两层」实现：底层 `Stroke` 只画轮廓，上层正常填充。
+ * Compose 的 TextStyle 没有原生描边属性，叠层比自绘 Canvas 更省事，
+ * 且能自动继承字体、行高与文本对齐。
+ */
 @Composable
 fun LyricsView(
-    lines: List<com.xingsen.rainmusic.data.LyricLine>,
+    lines: List<LyricLine>,
     positionMs: Long,
+    appearance: LyricAppearance = LyricAppearance.Default,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -39,9 +54,9 @@ fun LyricsView(
     }
 
     if (lines.isEmpty()) {
-        androidx.compose.foundation.layout.Box(
+        Box(
             modifier = modifier.fillMaxSize(),
-            contentAlignment = androidx.compose.ui.Alignment.Center
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 stringResource(R.string.no_lyrics),
@@ -52,28 +67,49 @@ fun LyricsView(
         return
     }
 
+    val lyricColors = rememberLyricColors(appearance)
+    val coveredColor = lyricColors.covered
+    val uncoveredColor = lyricColors.uncovered
+    val strokeOn = appearance.strokeEnabled && appearance.strokeAlpha > 0f
+    val strokeColor = Color(appearance.strokeColor).copy(alpha = appearance.strokeAlpha)
+    // 描边宽度按 px 给：TextStyle 的 drawStyle 不吃 dp
+    val strokeWidthPx = with(LocalDensity.current) { 3.dp.toPx() }
+
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 120.dp)
+        contentPadding = PaddingValues(vertical = 120.dp)
     ) {
         itemsIndexed(lines) { index, line ->
             val isCurrent = index == currentIndex
-            Text(
-                text = line.text,
-                style = if (isCurrent) {
-                    MaterialTheme.typography.titleMedium
-                } else {
-                    MaterialTheme.typography.bodyLarge
-                },
-                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                // 非当前行原用 38% 灰（2.64:1）在真机上几乎看不见；改用 60% 正文色，
-                // 当前行仍靠主色 + 半粗 + 更大字号区分，不依赖对比度差异。
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            val baseStyle = if (isCurrent) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.bodyLarge
+            }
+            val weight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
+            val fillColor = if (isCurrent) coveredColor else uncoveredColor
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 2.dp)
-            )
+            ) {
+                if (strokeOn) {
+                    Text(
+                        text = line.text,
+                        style = baseStyle.copy(
+                            color = strokeColor,
+                            fontWeight = weight,
+                            drawStyle = Stroke(width = strokeWidthPx, join = StrokeJoin.Round)
+                        )
+                    )
+                }
+                Text(
+                    text = line.text,
+                    style = baseStyle.copy(color = fillColor, fontWeight = weight)
+                )
+            }
         }
     }
 }

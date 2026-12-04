@@ -1,10 +1,15 @@
 package com.xingsen.rainmusic.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import com.xingsen.rainmusic.data.ThemeMode
 
 /**
@@ -66,20 +71,55 @@ private val DarkColors = darkColorScheme(
 )
 
 /**
- * 主题入口。固定使用原型品牌色（不启用 dynamicColor，动态取色会覆盖 #0A59F7）。
+ * 主题入口。
+ *
+ * [seedColor] 是用户在「用户界面 → 全局主题色」里选的颜色；为空时用原型品牌色。
+ * 只覆盖 primary 一族（primary / onPrimary / primaryContainer），其余中性色仍用设计稿色板：
+ * 换主题色是为了改强调色，不该把背景和文字灰阶一起带偏。
  */
 @Composable
 fun RainMusicTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    seedColor: Color? = null,
     content: @Composable () -> Unit
 ) {
+    val scheme = remember(darkTheme, seedColor) { buildScheme(darkTheme, seedColor) }
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = scheme,
         typography = AppTypography,
         shapes = AppShapes,
         content = content
     )
 }
+
+private fun buildScheme(dark: Boolean, seed: Color?): ColorScheme {
+    val base = if (dark) DarkColors else LightColors
+    if (seed == null) return base
+    val primary = if (dark) seed.liftedForDark() else seed
+    val onPrimary = primary.readableOn()
+    return base.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primary,
+        onPrimaryContainer = onPrimary
+    )
+}
+
+/**
+ * 深色底上直接放深色种子会看不清（#0A59F7 对 #0E1013 只有 2.6:1）。
+ * 把明度提到 0.78、饱和度收到 0.75 以内，既保证可读又不至于荧光刺眼。
+ */
+private fun Color.liftedForDark(): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(toArgb(), hsv)
+    hsv[2] = hsv[2].coerceAtLeast(0.78f)
+    hsv[1] = hsv[1].coerceAtMost(0.75f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/** 主色上的文字取黑或白，按相对亮度判断哪边对比更高 */
+private fun Color.readableOn(): Color =
+    if (luminance() > 0.5f) Color(0xFF1A1A1A) else Color.White
 
 /**
  * 设置里的三档外观偏好 → 实际是否深色。

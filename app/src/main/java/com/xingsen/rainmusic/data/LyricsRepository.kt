@@ -85,17 +85,22 @@ class LyricsRepository(private val context: Context) {
         var pos = 10
         val end = (10 + tagSize).coerceAtMost(bytes.size)
         val headerSize = if (major == 2) 6 else 10
+        // v2.2 帧 ID 3 字节（USLT 对应 "ULT"），v2.3/2.4 为 4 字节
+        val idSize = if (major == 2) 3 else 4
+        val usltId = if (major == 2) "ULT" else "USLT"
+
+        fun frameSizeAt(offset: Int): Int = if (major == 2) {
+            ((bytes[offset + 3].toInt() and 0xFF) shl 16) or
+                ((bytes[offset + 4].toInt() and 0xFF) shl 8) or
+                (bytes[offset + 5].toInt() and 0xFF)
+        } else {
+            synchsafe(bytes, offset + 4)
+        }
 
         while (pos + headerSize <= end) {
-            val id = String(bytes, pos, 3, Charsets.ISO_8859_1)
-            if (id == "USLT") {
-                val frameSize = if (major == 2) {
-                    ((bytes[pos + 3].toInt() and 0xFF) shl 16) or
-                        ((bytes[pos + 4].toInt() and 0xFF) shl 8) or
-                        (bytes[pos + 5].toInt() and 0xFF)
-                } else {
-                    synchsafe(bytes, pos + 4)
-                }
+            val id = String(bytes, pos, idSize, Charsets.ISO_8859_1)
+            val frameSize = frameSizeAt(pos)
+            if (id == usltId) {
                 val dataStart = pos + headerSize
                 val dataEnd = (dataStart + frameSize).coerceAtMost(end)
                 if (dataStart >= dataEnd) return null
@@ -121,13 +126,6 @@ class LyricsRepository(private val context: Context) {
                 return String(bytes, textStart, dataEnd - textStart, charset)
             }
             if (id[0] == '\u0000') break // padding
-            val frameSize = if (major == 2) {
-                ((bytes[pos + 3].toInt() and 0xFF) shl 16) or
-                    ((bytes[pos + 4].toInt() and 0xFF) shl 8) or
-                    (bytes[pos + 5].toInt() and 0xFF)
-            } else {
-                synchsafe(bytes, pos + 4)
-            }
             if (frameSize <= 0) break
             pos += headerSize + frameSize
         }

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
@@ -45,6 +46,11 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.filled.VisibilityOff
 
 /**
  * 图标集中定义，全部来自 `androidx.compose.material:material-icons-extended`。
@@ -74,6 +80,17 @@ object AppIcons {
     val artistsOn = Icons.Filled.Person
     val settings = Icons.Outlined.Settings
     val settingsOn = Icons.Filled.Settings
+
+    // 可自由增删的扩展 Tab
+    val favorites = Icons.Outlined.FavoriteBorder
+    val favoritesOn = Icons.Filled.Favorite
+    val stats = Icons.Outlined.BarChart
+    val statsOn = Icons.Filled.BarChart
+    val hiddenSongs = Icons.Outlined.VisibilityOff
+    val hiddenSongsOn = Icons.Filled.VisibilityOff
+    // 流派用「标签」而不是四宫格 Category：后者与「专辑」的 GridView 几乎同形
+    val genres = Icons.Outlined.Sell
+    val genresOn = Icons.Filled.Sell
 
     // ---------- 播放控制 ----------
     val play = Icons.Filled.PlayArrow

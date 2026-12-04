@@ -9,6 +9,7 @@ package com.xingsen.rainmusic.ui
 sealed class DetailScreen {
     data class AlbumDetail(val albumId: Long) : DetailScreen()
     data class ArtistDetail(val artistId: Long) : DetailScreen()
+    data class GenreDetail(val genreId: Long, val name: String) : DetailScreen()
     object Search : DetailScreen()
 
     // 设置子系统页面（不显示迷你播放条，保持原型的纯净版式）
@@ -18,8 +19,8 @@ sealed class DetailScreen {
     object SettingsGesture : DetailScreen()
     object SettingsUi : DetailScreen()
     object SettingsQuickButtons : DetailScreen()
-    object SettingsPersonalize : DetailScreen()
     object SettingsShortcuts : DetailScreen()
+    object SettingsBottomBar : DetailScreen()
 
     /**
      * 均衡器：虽然从播放页进入（属播放子系统），但版式是整页的工具页，
@@ -32,6 +33,6 @@ sealed class DetailScreen {
         get() = this is SettingsPermissions || this is SettingsLicenses ||
             this is SettingsAbout || this is SettingsGesture ||
             this is SettingsUi || this is SettingsQuickButtons ||
-            this is SettingsPersonalize || this is SettingsShortcuts ||
+            this is SettingsShortcuts || this is SettingsBottomBar ||
             this is Equalizer
 }

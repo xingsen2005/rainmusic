@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.xingsen.rainmusic.data.NavTab
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.common.MiniPlayer
@@ -33,8 +34,9 @@ import dev.chrisbanes.haze.hazeSource
  */
 @Composable
 fun AppScaffold(
-    currentTab: AppScreen,
-    onTabSelected: (AppScreen) -> Unit,
+    tabs: List<NavTab>,
+    currentTab: NavTab,
+    onTabSelected: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
     showMiniPlayer: Boolean = false,
     showBottomBar: Boolean = true,
@@ -80,6 +82,7 @@ fun AppScaffold(
 
                 showBottomBar ->
                     BottomBar(
+                        tabs = tabs,
                         current = currentTab,
                         onTabSelected = onTabSelected,
                         hazeState = hazeState
