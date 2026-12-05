@@ -17,6 +17,7 @@ junit = "4.13.2"
 androidxJunit = "1.2.1"
 coreKtx = "1.15.0"
 haze = "1.6.10"
+oboe = "1.9.3"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -38,6 +39,7 @@ accompanist-permissions = { module = "com.google.accompanist:accompanist-permiss
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 tinypinyin = { module = "io.github.biezhi:TinyPinyin", version.ref = "tinypinyin" }
+oboe = { module = "com.google.oboe:oboe", version.ref = "oboe" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-junit = { module = "androidx.test.ext:junit", version.ref = "androidxJunit" }
 

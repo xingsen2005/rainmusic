@@ -14,6 +14,7 @@ import com.xingsen.rainmusic.data.gesture.GestureAction
 import com.xingsen.rainmusic.data.gesture.GestureId
 import com.xingsen.rainmusic.data.ShortcutAction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -31,7 +32,9 @@ data class SettingsUiState(
     val quickButtons: QuickButtonConfig = QuickButtonConfig.Default,
     val shortcuts: ShortcutConfig = ShortcutConfig.Default,
     val appearance: LyricAppearance = LyricAppearance.Default,
-    val nav: NavConfig = NavConfig.Default
+    val nav: NavConfig = NavConfig.Default,
+    val audio: AudioConfig = AudioConfig.Default,
+    val mediaSource: MediaSourceConfig = MediaSourceConfig.Default
 )
 
 class SettingsRepository(private val context: Context) {
@@ -50,7 +53,9 @@ class SettingsRepository(private val context: Context) {
             quickButtons = readQuickButtons(prefs),
             shortcuts = readShortcuts(prefs),
             appearance = readAppearance(prefs),
-            nav = readNav(prefs)
+            nav = readNav(prefs),
+            audio = readAudio(prefs),
+            mediaSource = readMediaSource(prefs)
         )
     }
 
@@ -118,10 +123,63 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setPlayMode(mode: PlayMode) = edit { it[KEY_PLAY_MODE] = mode.name }
 
+    // ---------- 音频设置 ----------
+
+    suspend fun setReplayGainEnabled(enabled: Boolean) =
+        edit { it[KEY_AUDIO_REPLAY_GAIN] = enabled }
+
+    suspend fun setOutputFormat(format: AudioOutputFormat) =
+        edit { it[KEY_AUDIO_OUTPUT_FORMAT] = format.name }
+
+    suspend fun setSampleRate(rate: AudioSampleRate) =
+        edit { it[KEY_AUDIO_SAMPLE_RATE] = rate.name }
+
+    suspend fun setFadeOnPause(enabled: Boolean) = edit { it[KEY_AUDIO_FADE_PAUSE] = enabled }
+
+    suspend fun setFadeOnTrackChange(enabled: Boolean) =
+        edit { it[KEY_AUDIO_FADE_TRACK] = enabled }
+
+    /**
+     * 输出后端与采样率单独暴露成 Flow：播放服务要监听它来重建播放器，
+     * 但不能因为用户拨了「淡入淡出」开关就把播放器拆一次。
+     */
+    val audioOutput: Flow<Pair<AudioOutputFormat, AudioSampleRate>> =
+        context.settingsDataStore.data.map { prefs ->
+            (AudioOutputFormat.fromName(prefs[KEY_AUDIO_OUTPUT_FORMAT]) ?: AudioOutputFormat.AUDIO_TRACK) to
+                AudioSampleRate.fromName(prefs[KEY_AUDIO_SAMPLE_RATE])
+        }
+
+
+    // ---------- 媒体来源 ----------
+
+    suspend fun setUseMediaStore(enabled: Boolean) = edit { it[KEY_MEDIA_USE_STORE] = enabled }
+
+    suspend fun setIgnoreShortAudio(enabled: Boolean) =
+        edit { it[KEY_MEDIA_IGNORE_SHORT] = enabled }
+
+    /** 整表写入：添加/移除/排序都改这张清单，分项写反而会出现"少一个多一个"的中间态 */
+    suspend fun setCustomFolders(folders: List<CustomFolder>) =
+        edit { it[KEY_MEDIA_FOLDERS] = CustomFolder.encode(folders) }
+
+    /**
+     * 释放某个自定义文件夹的持久化读权限。
+     *
+     * 必须显式释放：`takePersistableUriPermission` 授予的权限会跨重启保留，
+     * 用户移除文件夹后系统侧仍记着这条授权，累积下去会撞上单应用 128 条的上限。
+     * 释放失败（权限已被系统回收）不算错误，忽略即可。
+     */
+    fun releaseFolderPermission(treeUri: String) {
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                android.net.Uri.parse(treeUri),
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+    }
+
     /** 手势绑定（11 项，缺省值来自原型）。单独暴露成 Flow，避免手势改动触发整页重组 */
     val gestures: Flow<Map<GestureId, GestureAction>> =
         context.settingsDataStore.data.map { prefs -> readGestures(prefs) }
-
     suspend fun setGesture(id: GestureId, action: GestureAction) {
         // 拦截非法组合：读盘时也会再校验一次，防止历史数据或手工改库带进无效绑定
         if (!id.supports(action)) return
@@ -129,27 +187,62 @@ class SettingsRepository(private val context: Context) {
     }
 
     /** 恢复默认设置：只重置设置项，不动收藏与媒体库 */
-    suspend fun resetToDefaults() = edit { prefs ->
-        prefs.remove(KEY_THEME_MODE)
-        prefs.remove(KEY_LANGUAGE)
-        prefs.remove(KEY_DYNAMIC_COLOR)
-        prefs.remove(KEY_SORT_MODE)
-        prefs.remove(KEY_DISABLED_NOTICE)
-        prefs.remove(KEY_QUICK_ENABLED)
-        prefs.remove(KEY_QUICK_LEFT)
-        prefs.remove(KEY_QUICK_RIGHT)
-        prefs.remove(KEY_SHORTCUTS_ENABLED)
-        prefs.remove(KEY_SHORTCUTS_ORDER)
-        prefs.remove(KEY_APPEARANCE_THEME)
-        prefs.remove(KEY_APPEARANCE_UNCOVERED)
-        prefs.remove(KEY_APPEARANCE_COVERED)
-        prefs.remove(KEY_APPEARANCE_STROKE_ENABLED)
-        prefs.remove(KEY_APPEARANCE_STROKE_COLOR)
-        prefs.remove(KEY_APPEARANCE_STROKE_ALPHA)
-        prefs.remove(KEY_NAV_ORDER)
-        prefs.remove(KEY_NAV_VISIBLE)
-        prefs.remove(KEY_PLAY_MODE)
-        GESTURE_KEYS.values.forEach { prefs.remove(it) }
+    suspend fun resetToDefaults() {
+        // SAF 授权是 DataStore 之外的状态，必须在清键之前读出来单独释放，
+        // 而且不能放进 edit {} 里——那一段会被 DataStore 当事务重试，副作用会重复执行
+        val staleFolders = state.first().mediaSource.customFolders
+        edit { prefs ->
+            prefs.remove(KEY_THEME_MODE)
+            prefs.remove(KEY_LANGUAGE)
+            prefs.remove(KEY_DYNAMIC_COLOR)
+            prefs.remove(KEY_SORT_MODE)
+            prefs.remove(KEY_DISABLED_NOTICE)
+            prefs.remove(KEY_QUICK_ENABLED)
+            prefs.remove(KEY_QUICK_LEFT)
+            prefs.remove(KEY_QUICK_RIGHT)
+            prefs.remove(KEY_SHORTCUTS_ENABLED)
+            prefs.remove(KEY_SHORTCUTS_ORDER)
+            prefs.remove(KEY_APPEARANCE_THEME)
+            prefs.remove(KEY_APPEARANCE_UNCOVERED)
+            prefs.remove(KEY_APPEARANCE_COVERED)
+            prefs.remove(KEY_APPEARANCE_STROKE_ENABLED)
+            prefs.remove(KEY_APPEARANCE_STROKE_COLOR)
+            prefs.remove(KEY_APPEARANCE_STROKE_ALPHA)
+            prefs.remove(KEY_NAV_ORDER)
+            prefs.remove(KEY_NAV_VISIBLE)
+            prefs.remove(KEY_PLAY_MODE)
+            prefs.remove(KEY_AUDIO_REPLAY_GAIN)
+            prefs.remove(KEY_AUDIO_OUTPUT_FORMAT)
+            prefs.remove(KEY_AUDIO_SAMPLE_RATE)
+            prefs.remove(KEY_AUDIO_FADE_PAUSE)
+            prefs.remove(KEY_AUDIO_FADE_TRACK)
+            prefs.remove(KEY_MEDIA_USE_STORE)
+            prefs.remove(KEY_MEDIA_IGNORE_SHORT)
+            prefs.remove(KEY_MEDIA_FOLDERS)
+            GESTURE_KEYS.values.forEach { prefs.remove(it) }
+        }
+        staleFolders.forEach { releaseFolderPermission(it.treeUri) }
+    }
+
+    private fun readMediaSource(prefs: Preferences): MediaSourceConfig {
+        val d = MediaSourceConfig.Default
+        return MediaSourceConfig(
+            useMediaStore = prefs[KEY_MEDIA_USE_STORE] ?: d.useMediaStore,
+            ignoreShortAudio = prefs[KEY_MEDIA_IGNORE_SHORT] ?: d.ignoreShortAudio,
+            customFolders = CustomFolder.decode(prefs[KEY_MEDIA_FOLDERS])
+        )
+    }
+
+    private fun readAudio(prefs: Preferences): AudioConfig {
+        val d = AudioConfig.Default
+        return AudioConfig(
+            replayGainEnabled = prefs[KEY_AUDIO_REPLAY_GAIN] ?: d.replayGainEnabled,
+            outputFormat = AudioOutputFormat.fromName(prefs[KEY_AUDIO_OUTPUT_FORMAT])
+                ?: d.outputFormat,
+            sampleRate = AudioSampleRate.fromName(prefs[KEY_AUDIO_SAMPLE_RATE]),
+            fadeOnPause = prefs[KEY_AUDIO_FADE_PAUSE] ?: d.fadeOnPause,
+            fadeOnTrackChange = prefs[KEY_AUDIO_FADE_TRACK] ?: d.fadeOnTrackChange
+        )
     }
 
     private fun readGestures(prefs: Preferences): Map<GestureId, GestureAction> {
@@ -243,6 +336,14 @@ class SettingsRepository(private val context: Context) {
         private val KEY_NAV_ORDER = stringPreferencesKey("nav_order")
         private val KEY_NAV_VISIBLE = stringSetPreferencesKey("nav_visible")
         private val KEY_PLAY_MODE = stringPreferencesKey("play_mode")
+        private val KEY_AUDIO_REPLAY_GAIN = booleanPreferencesKey("audio_replay_gain")
+        private val KEY_AUDIO_OUTPUT_FORMAT = stringPreferencesKey("audio_output_format")
+        private val KEY_AUDIO_SAMPLE_RATE = stringPreferencesKey("audio_sample_rate")
+        private val KEY_AUDIO_FADE_PAUSE = booleanPreferencesKey("audio_fade_pause")
+        private val KEY_AUDIO_FADE_TRACK = booleanPreferencesKey("audio_fade_track")
+        private val KEY_MEDIA_USE_STORE = booleanPreferencesKey("media_use_store")
+        private val KEY_MEDIA_IGNORE_SHORT = booleanPreferencesKey("media_ignore_short")
+        private val KEY_MEDIA_FOLDERS = stringPreferencesKey("media_custom_folders")
 
         /** 手势 → 存储键，一次性建好，避免每次读盘都新建 Key 对象 */
         private val GESTURE_KEYS: Map<GestureId, Preferences.Key<String>> =

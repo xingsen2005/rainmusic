@@ -68,7 +68,7 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically
         ) {
             CoverImage(
-                uri = song.albumArtUri,
+                uri = songCoverUri(song),
                 kind = CoverKind.SONG,
                 contentDescription = null,
                 modifier = Modifier

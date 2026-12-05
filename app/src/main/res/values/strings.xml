@@ -18,6 +18,20 @@
     <string name="no_local_music">没有找到本地音乐</string>
     <string name="no_local_music_hint">请确认已授予媒体权限，且手机中存在音频文件</string>
     <string name="default_list">默认列表</string>
+    <string name="playlist_new">新建列表</string>
+    <string name="playlist_name_hint">列表名称</string>
+    <string name="playlist_name_exists">已存在同名列表</string>
+    <string name="playlist_created">已创建「%1$s」</string>
+    <string name="playlist_remove_title">移除列表</string>
+    <string name="playlist_remove_message">「%1$s」将从列表中移除，其中的歌曲不会被删除。</string>
+    <string name="playlist_removed">已移除「%1$s」</string>
+    <string name="playlist_empty">该列表还没有歌曲</string>
+    <string name="playlist_empty_hint">在歌曲的「更多操作」里选择「添加至歌单」</string>
+    <string name="playlist_add_to">添加至歌单</string>
+    <string name="playlist_added">已添加至「%1$s」</string>
+    <string name="playlist_already_added">已在「%1$s」中</string>
+    <string name="playlist_remove_from">从该列表中移除</string>
+    <string name="playlist_remove_from_done">已从「%1$s」移除</string>
     <string name="permission_purpose_missing">该权限用于应用的基础功能，详细说明待补充。</string>
     <string name="settings_title">设置</string>
     <string name="settings_ui">用户界面</string>
@@ -112,7 +126,6 @@
     <string name="theme_mode_dark">深色</string>
     <string name="theme_mode_pick">选择显示外观</string>
     <string name="ui_motion">高级视觉动效</string>
-    <string name="ui_status_bar">状态栏沉浸</string>
     <string name="ui_disabled_hint">灰色条目的功能将在后续版本开放</string>
 
     <!-- 侧边快捷功能按钮 -->
@@ -139,6 +152,44 @@
     <string name="equalizer_apply">应用配置</string>
     <string name="equalizer_delete">删除配置</string>
     <string name="equalizer_ui_only">均衡器界面已就绪，音频效果将在后续版本接入</string>
+
+    <!-- 音频设置 -->
+    <string name="audio_replay_gain">音量均衡</string>
+    <string name="audio_output_format">音频输出格式</string>
+    <string name="audio_sample_rate">音频输出采样率</string>
+    <string name="audio_sample_rate_value">%1$d Hz</string>
+    <string name="audio_sample_rate_adaptive">自适应（跟随音频文件）</string>
+    <string name="audio_sample_rate_hint">只列出本机支持的采样率；自适应不对音频重采样。</string>
+    <string name="audio_output_format_hint">切换输出方式会重建播放器，当前播放位置会保留。</string>
+    <string name="audio_fade_pause">暂停播放时淡入淡出</string>
+    <string name="audio_fade_track">切换歌曲时淡入淡出</string>
+    <string name="audio_backend_applied">已切换到 %1$s</string>
+    <string name="audio_backend_fallback">%1$s，已回退到 AudioTrack</string>
+    <string name="audio_format_audio_track">AudioTrack</string>
+    <string name="audio_format_opensl_es">OpenSL ES</string>
+    <string name="audio_format_aaudio">AAudio</string>
+
+    <!-- 媒体来源 -->
+    <string name="settings_media_source">媒体来源</string>
+    <string name="media_source_use_store">使用 Android 媒体库</string>
+    <string name="media_source_ignore_short">不扫描 30 秒以下的音频</string>
+    <string name="media_source_custom_folders">自定义文件夹</string>
+    <string name="media_source_empty">尚未添加自定义文件夹</string>
+    <string name="media_source_empty_hint">添加目录后，其中的音频也会被扫描进音乐库。</string>
+    <string name="media_source_scan_all">扫描全部音乐</string>
+    <string name="media_source_add_folder">添加自定义文件夹</string>
+    <string name="media_source_remove">移除</string>
+    <string name="media_source_drag_handle">拖动排序</string>
+    <string name="media_source_scanning">正在扫描音乐…</string>
+    <string name="media_source_scan_progress">正在读取 %1$d / %2$d 个文件</string>
+    <string name="media_source_scan_done">扫描完成，共 %1$d 首</string>
+    <string name="media_source_no_source">两个来源都未启用，音乐库将为空</string>
+    <string name="media_source_no_source_hint">前往「设置 → 媒体来源」启用 Android 媒体库，或添加自定义文件夹</string>
+    <string name="media_source_open_settings">前往媒体来源设置</string>
+    <string name="media_source_folder_added">已添加「%1$s」</string>
+    <string name="media_source_folder_exists">该文件夹已在列表中</string>
+    <string name="media_source_permission_failed">无法获得该文件夹的访问权限</string>
+    <string name="media_source_hint">关闭「使用 Android 媒体库」后只扫描下方目录；添加文件夹需要系统授权，重启后仍然有效。</string>
     <!-- i18n：补齐原先硬编码在 Kotlin 中的界面文案 -->
     <string name="action_back">返回</string>
     <string name="action_close">关闭</string>
@@ -255,6 +306,16 @@
     <string name="hidden_restore_all">全部恢复</string>
     <string name="action_hide_song">隐藏歌曲</string>
     <string name="action_unhide_song">取消隐藏</string>
+
+    <!-- 分享 / 永久删除 -->
+    <string name="action_share">分享</string>
+    <string name="share_failed">没有可用的分享应用</string>
+    <string name="action_delete_forever">永久删除</string>
+    <string name="action_delete">删除</string>
+    <string name="delete_forever_title">永久删除歌曲</string>
+    <string name="delete_forever_message">「%1$s」将从设备中永久删除，无法恢复。</string>
+    <string name="delete_forever_done">已删除「%1$s」</string>
+    <string name="delete_forever_failed">删除失败，文件可能已被移除或没有足够权限</string>
 
     <!-- 流派 -->
     <string name="genres_count">共 %1$d 个流派</string>

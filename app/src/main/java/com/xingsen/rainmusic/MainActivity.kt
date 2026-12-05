@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.xingsen.rainmusic.data.AppLanguage
-import com.xingsen.rainmusic.data.MediaStoreRepository
+import com.xingsen.rainmusic.data.MediaLibraryScanner
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.ShortcutAction
 import com.xingsen.rainmusic.playback.PlaybackController
@@ -47,9 +48,30 @@ class MainActivity : ComponentActivity() {
      */
     private var shortcutTick by mutableLongStateOf(0L)
 
+    /**
+     * 权限授予时递增，触发一次强制重扫。
+     *
+     * 首次运行必然如此：权限对话框是在 onCreate 末尾弹出的，而界面组合比它更早，
+     * 那一次扫描一定扫空（MediaStore 查询直接抛 SecurityException）。不发这个信号，
+     * 用户点完"允许"只能看到空列表，得自己去设置里手动扫一次——正是要被修掉的故障。
+     */
+    private var permissionTick by mutableLongStateOf(0L)
+
+    /** 上一次已知的音频权限状态，用于识别"去系统设置授权后返回"这一路 */
+    private var audioGranted = false
+
     private val requestPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* 权限结果由各页面按需查询；拒绝时对应功能显示空态 */ }
+    ) { result ->
+        val granted = hasAudioPermission()
+        if (!granted && result.values.any { it }) {
+            Log.w(TAG, "permission callbacks reported grant but check failed, wait for resume")
+        }
+        if (granted && !audioGranted) {
+            audioGranted = true
+            permissionTick++
+        }
+    }
 
     /**
      * 冷启动与 recreate 时都要把语言偏好套到 Configuration 上，否则第一帧会闪一下系统语言。
@@ -73,17 +95,31 @@ class MainActivity : ComponentActivity() {
         playback.connect()
         shortcutDetail = null
         consumeShortcut(intent)
+        audioGranted = hasAudioPermission()
 
         setContent {
             RainMusicApp(
                 controller = playback,
                 initialDetail = shortcutDetail,
-                shortcutTick = shortcutTick
+                shortcutTick = shortcutTick,
+                permissionTick = permissionTick
             )
         }
 
-        if (!hasAudioPermission()) {
+        if (!audioGranted) {
             requestPermissions.launch(requiredPermissions())
+        }
+    }
+
+    /**
+     * 用户拒绝后跑去「系统设置 → 权限」手动打开，再回到应用时不会再有任何回调，
+     * 只能靠 onResume 对比前后状态补一次重扫。
+     */
+    override fun onResume() {
+        super.onResume()
+        if (!audioGranted && hasAudioPermission()) {
+            audioGranted = true
+            permissionTick++
         }
     }
 
@@ -111,7 +147,10 @@ class MainActivity : ComponentActivity() {
             ShortcutAction.PLAY_PAUSE -> playback.runWhenConnected {
                 if (playback.queue.value.songs.isEmpty()) {
                     lifecycleScope.launch {
-                        val songs = MediaStoreRepository(this@MainActivity).scanSongs()
+                        // 桌面快捷方式可能在主界面还没扫完时就被点：这里独立扫一次，
+                        // 必须用当前媒体来源配置，否则关掉系统媒体库的用户会"点了没反应"
+                        val config = SettingsRepository(this@MainActivity).state.first().mediaSource
+                        val songs = MediaLibraryScanner(this@MainActivity).scan(config)
                         if (songs.isNotEmpty()) playback.play(songs, 0)
                     }
                 } else {
@@ -131,6 +170,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TAG = "RainMusicMain"
+
         /**
          * 用 createConfigurationContext 包一层，而不是修改全局 Resources：
          * 前者只影响本 Activity，服务的媒体通知与系统栏不受污染。
@@ -153,6 +194,13 @@ class MainActivity : ComponentActivity() {
             arrayOf(
                 Manifest.permission.READ_MEDIA_AUDIO,
                 Manifest.permission.POST_NOTIFICATIONS
+            )
+        } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            // Android 9 及以下没有系统删除确认框，「永久删除」只能直删，
+            // 必须拿到写权限，否则点了就是一条失败提示
+            arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
             )
         } else {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)

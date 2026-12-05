@@ -25,10 +25,18 @@ class MediaStoreRepository(private val context: Context) {
 
     /** 扫描结果流（T02 先提供一次性扫描；T03 接入 ContentObserver 后自动刷新） */
     fun observeSongs(): Flow<List<Song>> = flow {
-        emit(scanSongs())
+        emit(scanSongs(MediaSourceConfig.Default))
     }
 
-    suspend fun scanSongs(): List<Song> = withContext(Dispatchers.IO) {
+    /**
+     * 按媒体来源配置扫描系统媒体库。
+     *
+     * 30 秒门槛直接压进 SQL 而不是查出来再过滤：本地库常见 600+ 首，
+     * 语音条/提示音能占掉相当比例，让 Cursor 少吐几行比在 Kotlin 侧 filter 更划算。
+     */
+    suspend fun scanSongs(config: MediaSourceConfig): List<Song> = withContext(Dispatchers.IO) {
+        if (!config.useMediaStore) return@withContext emptyList()
+        val minDuration = config.effectiveMinDurationMs
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
@@ -47,7 +55,12 @@ class MediaStoreRepository(private val context: Context) {
             // 码率/采样率/位深统一由 FileInfoReader 通过 MediaExtractor/Retriever 获取。
         )
 
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 0"
+        val selection = buildString {
+            append("${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 0")
+            if (minDuration > 0L) {
+                append(" AND ${MediaStore.Audio.Media.DURATION} >= $minDuration")
+            }
+        }
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
         val songs = mutableListOf<Song>()
@@ -100,7 +113,7 @@ class MediaStoreRepository(private val context: Context) {
         songs.toList()
     }
 
-    fun groupAlbums(songs: List<Song>): List<Album> {
+    fun groupAlbums(songs: List<Song>, artwork: Map<Long, Uri?> = emptyMap()): List<Album> {
         val grouped = LinkedHashMap<Long, MutableList<Song>>()
         for (song in songs) {
             grouped.getOrPut(song.albumId) { mutableListOf() }.add(song)
@@ -115,7 +128,13 @@ class MediaStoreRepository(private val context: Context) {
                 songCount = items.size,
                 totalDurationMs = items.sumOf { it.durationMs },
                 year = items.firstOrNull { it.year > 0 }?.year ?: 0,
-                coverUri = albumArtUri(albumId),
+                // artwork 来自 ArtworkResolver（系统表 + 内嵌图兜底），已包含"查过没有"的结论；
+                // 没查过时按老规矩拼 albumart，合成 ID 直接给 null——系统里不存在对应记录
+                coverUri = when {
+                    artwork.containsKey(albumId) -> artwork[albumId]
+                    SyntheticId.isSynthetic(albumId) -> null
+                    else -> albumArtUri(albumId)
+                },
                 sortKey = key,
                 initial = SortKeyUtil.initial(key)
             )
@@ -123,19 +142,23 @@ class MediaStoreRepository(private val context: Context) {
     }
 
     fun groupArtists(songs: List<Song>, albums: List<Album>): List<Artist> {
-        val albumCounts = albums.groupingBy { it.artist }.eachCount()
+        // 两张表的名字口径必须一致：专辑存的是原始 artist（可能为空串），
+        // 艺术家这边用的是 displayArtist（空串会变成"未知艺术家"），
+        // 直接拿两边原始值对齐会让"无艺术家"的那批人永远拿不到封面
+        fun displayNameOf(raw: String) = raw.ifBlank { Song.UNKNOWN_ARTIST }
+
+        val albumCounts = albums.groupingBy { displayNameOf(it.artist) }.eachCount()
         val grouped = LinkedHashMap<Long, MutableList<Song>>()
         for (song in songs) {
             grouped.getOrPut(song.artistId) { mutableListOf() }.add(song)
         }
 
-        // 艺术家封面：取该艺术家首张有封面的专辑封面（此处用 albumId 对应 Uri，
-        // Coil 加载失败会走 ImageFallback 占位图，不做额外存在性查询）
+        // 艺术家封面：取该艺术家首张有封面的专辑封面（封面已在扫描期解析过，
+        // 含内嵌图兜底；这里只做挑选，不再发请求）
         val coverByArtist = LinkedHashMap<String, Uri>()
         for (album in albums) {
-            if (album.coverUri != null && !coverByArtist.containsKey(album.artist)) {
-                coverByArtist[album.artist] = album.coverUri
-            }
+            val cover = album.coverUri ?: continue
+            coverByArtist.getOrPut(displayNameOf(album.artist)) { cover }
         }
 
         return grouped.map { (artistId, items) ->

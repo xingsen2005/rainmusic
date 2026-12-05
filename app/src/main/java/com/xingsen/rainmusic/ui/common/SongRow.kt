@@ -61,7 +61,8 @@ fun SongRow(
             )
         }
         CoverImage(
-            uri = song.albumArtUri,
+            // 优先用扫描期解析好的封面（含内嵌图兜底），拿不到再退回系统 albumart
+            uri = songCoverUri(song),
             kind = CoverKind.SONG,
             contentDescription = null,
             modifier = Modifier

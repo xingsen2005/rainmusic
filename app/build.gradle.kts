@@ -11,6 +11,9 @@ android {
     namespace = "com.xingsen.rainmusic"
     compileSdk = 37
 
+    // Oboe（AAudio / OpenSL ES）需要 NDK 与 CMake；版本写死，避免换机器时行为漂移
+    ndkVersion = "29.0.14206865"
+
     defaultConfig {
         applicationId = "com.xingsen.rainmusic"
         // minSdk Android 7；targetSdk Android 17（API 37）
@@ -23,6 +26,24 @@ android {
         buildConfigField("String", "DEVELOPER", "\"邢森\"")
         buildConfigField("String", "DEVELOPER_EMAIL", "\"xingsenfirst@gmail.com\"")
         buildConfigField("String", "PROJECT_URL", "\"https://github.com/xingsen2005\"")
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++17"
+                arguments += "-DANDROID_STL=c++_shared"
+            }
+        }
+        ndk {
+            // 只打真机在用的两个 ARM ABI：x86 只是模拟器需要，多打一份 APK 大一倍
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {
@@ -38,6 +59,8 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // 消费 Oboe AAR 里的 prefab 原生包
+        prefab = true
     }
 
     compileOptions {
@@ -68,6 +91,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.gson)
     implementation(libs.tinypinyin)
+    implementation(libs.oboe)
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

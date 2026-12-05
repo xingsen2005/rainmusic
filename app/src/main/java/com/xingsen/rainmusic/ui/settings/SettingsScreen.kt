@@ -51,15 +51,17 @@ private sealed class SettingsEntry {
 /**
  * 设置主页（原型：3 个分组共 11 个入口）。
  *
- * 已实现并开放：「用户界面」（暗黑模式 / 快捷功能按钮）、「手势控制」。
- * 其余 5 项按决策「显示但置灰，提示后续开放」处理：
- * 音频设置 / 通知设置 / 桌面小部件 / 触感设置 / 实验性功能。
+ * 已实现并开放：「用户界面」、「音频设置」、「手势控制」。
+ * 其余 4 项按决策「显示但置灰，提示后续开放」处理：
+ * 通知设置 / 桌面小部件 / 触感设置 / 实验性功能。
  */
 @Composable
 fun SettingsScreen(
     settings: SettingsRepository,
     onBack: () -> Unit,
     onOpenUi: () -> Unit,
+    onOpenMediaSource: () -> Unit,
+    onOpenAudio: () -> Unit,
     onOpenGesture: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -73,7 +75,8 @@ fun SettingsScreen(
 
     val groupOne = listOf(
         SettingsEntry.Available(stringResource(R.string.settings_ui), onOpenUi),
-        SettingsEntry.ComingSoon(stringResource(R.string.settings_audio)),
+        SettingsEntry.Available(stringResource(R.string.settings_media_source), onOpenMediaSource),
+        SettingsEntry.Available(stringResource(R.string.settings_audio), onOpenAudio),
         SettingsEntry.ComingSoon(stringResource(R.string.settings_notification)),
         SettingsEntry.Available(stringResource(R.string.settings_gesture), onOpenGesture),
         SettingsEntry.ComingSoon(stringResource(R.string.settings_widget)),

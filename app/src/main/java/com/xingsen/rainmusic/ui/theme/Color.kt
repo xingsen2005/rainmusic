@@ -35,6 +35,15 @@ val DividerColor = Color(0x14000000)  // 8%
  */
 val TrackBg = Color(0xFFA6AEBB)
 
+/**
+ * 次要按钮（浅底 + 主色文字）的底色。
+ *
+ * 不能直接用 `surfaceVariant`——那套主题把它映射成了页面底色 `#F1F3F5`，
+ * 铺上去和背景完全融为一体，按钮看起来只剩一行悬空的蓝字。
+ * 原型该按钮是 `#E6E8E9`，比页面底色深一档，圆角轮廓才立得住。
+ */
+val SecondaryButtonBg = Color(0xFFE6E8E9)
+
 // 小字场景的加深版语义色（保持色相）
 val DangerText = Color(0xFFC23538)
 val WarningText = Color(0xFFB4441A)
@@ -53,6 +62,9 @@ val TextSecondaryDark = Color(0x99FFFFFF)
 val TextTertiaryDark = Color(0x61FFFFFF)
 val DividerColorDark = Color(0x1FFFFFFF)
 val TrackBgDark = Color(0xFF3A404B)
+
+/** 深色下的次要按钮底色：比卡片 #1B1E22 深、比页面 #0E1013 浅，夹在中间才能看出形状 */
+val SecondaryButtonBgDark = Color(0xFF272B30)
 
 val DangerTextDark = Color(0xFFFF8A80)
 val WarningTextDark = Color(0xFFFFB86B)

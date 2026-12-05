@@ -35,7 +35,6 @@ import com.xingsen.rainmusic.data.model.Album
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.AlbumCard
 import com.xingsen.rainmusic.ui.common.AlphabetIndex
-import com.xingsen.rainmusic.ui.common.EmptyState
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.gesture.topAreaDoubleTap
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
@@ -51,9 +50,11 @@ fun AlbumListScreen(
     library: LibraryViewModel,
     onSearchClick: () -> Unit,
     onAlbumClick: (Album) -> Unit,
+    onOpenMediaSource: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val albums by library.albums.collectAsStateWithLifecycle()
+    val mediaSource by library.mediaSource.collectAsStateWithLifecycle()
     val sorted = remember(albums) { albums.sortedBy { it.sortKey } }
     val savedScroll = remember { library.scrollPositionFor("albums") }
     val gridState = rememberLazyGridState(savedScroll.first, savedScroll.second)
@@ -105,9 +106,9 @@ fun AlbumListScreen(
         }
 
         if (sorted.isEmpty()) {
-            EmptyState(
-                message = stringResource(R.string.no_local_music),
-                hint = stringResource(R.string.no_local_music_hint)
+            LibraryEmptyState(
+                hasSource = mediaSource.hasAnySource,
+                onOpenMediaSource = onOpenMediaSource
             )
         } else {
             Box(modifier = Modifier.fillMaxSize()) {

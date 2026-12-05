@@ -17,7 +17,6 @@
     <string name="settings_haptic">Feedback háptico</string>
     <string name="settings_widget">Widgets da tela inicial</string>
     <string name="ui_disabled_hint">Os itens em cinza estarão disponíveis em versões futuras</string>
-    <string name="ui_status_bar">Barra de status imersiva</string>
     <string name="ui_language_hint">A alteração do idioma é aplicada imediatamente. Textos não traduzidos voltam ao chinês simplificado.</string>
     <string name="theme_mode_pick">Escolher aparência</string>
     <string name="quick_buttons_pick">Escolha a função deste lado</string>

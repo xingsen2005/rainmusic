@@ -9,6 +9,11 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- Android 9 及以下删除 MediaStore 里的音频行需要写权限；Android 10 起
+         由系统的「允许删除」确认框代劳（MediaStore.createDeleteRequest），不需要本权限 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <!-- Android 13+ 媒体通知 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 前台服务基础权限（Android 9+ 必需，非隐私敏感）：后台播放服务依赖 -->

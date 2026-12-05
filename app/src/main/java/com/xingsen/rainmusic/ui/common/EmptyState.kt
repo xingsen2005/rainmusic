@@ -28,6 +28,7 @@ fun EmptyState(
     message: String,
     modifier: Modifier = Modifier,
     hint: String? = null,
+    action: (@Composable () -> Unit)? = null,
     topAligned: Boolean = false,
     icon: ImageVector = AppIcons.emptySearch
 ) {
@@ -63,6 +64,10 @@ fun EmptyState(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp)
             )
+        }
+        // 有明确出路时给个按钮：空屏上只写"请去设置里打开"等于让用户自己找路
+        if (action != null) {
+            Column(modifier = Modifier.padding(top = 20.dp)) { action() }
         }
     }
 }

@@ -1,7 +1,13 @@
 package com.xingsen.rainmusic.ui
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +31,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.data.FavoritesRepository
 import com.xingsen.rainmusic.data.HiddenSongsRepository
 import com.xingsen.rainmusic.data.NavTab
@@ -32,11 +39,13 @@ import com.xingsen.rainmusic.data.PlayStatsRepository
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.data.ShortcutPublisher
+import com.xingsen.rainmusic.data.SongDeleter
 import com.xingsen.rainmusic.data.gesture.GestureAction
 import com.xingsen.rainmusic.data.gesture.GestureId
 import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.playback.SleepTimerController
+import com.xingsen.rainmusic.ui.common.LocalSongCovers
 import com.xingsen.rainmusic.ui.gesture.LocalGestureBindings
 import com.xingsen.rainmusic.ui.gesture.ShakeDetector
 import com.xingsen.rainmusic.ui.gesture.runGestureAction
@@ -55,10 +64,12 @@ import com.xingsen.rainmusic.ui.player.EqualizerScreen
 import com.xingsen.rainmusic.ui.player.MoreActionsSheet
 import com.xingsen.rainmusic.ui.player.PlayerScreen
 import com.xingsen.rainmusic.ui.settings.AboutScreen
+import com.xingsen.rainmusic.ui.settings.AudioSettingsScreen
 import com.xingsen.rainmusic.ui.settings.BottomBarOrderScreen
 import com.xingsen.rainmusic.ui.settings.GestureSettingsScreen
 import com.xingsen.rainmusic.ui.settings.LicensesScreen
 import com.xingsen.rainmusic.ui.settings.LongPressShortcutsScreen
+import com.xingsen.rainmusic.ui.settings.MediaSourceSettingsScreen
 import com.xingsen.rainmusic.ui.settings.PermissionsScreen
 import com.xingsen.rainmusic.ui.settings.QuickButtonSettingsScreen
 import com.xingsen.rainmusic.ui.settings.SettingsScreen
@@ -83,7 +94,8 @@ import kotlinx.coroutines.launch
 fun RainMusicApp(
     controller: PlaybackController,
     initialDetail: DetailScreen? = null,
-    shortcutTick: Long = 0L
+    shortcutTick: Long = 0L,
+    permissionTick: Long = 0L
 ) {
     val library: LibraryViewModel = viewModel()
     val context = LocalContext.current
@@ -94,7 +106,9 @@ fun RainMusicApp(
     val timer = remember { SleepTimerController() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { library.loadLibrary() }
+    // permissionTick > 0 说明音频权限刚拿到，上一次扫描必然扫空，必须强制重扫；
+    // 首次组合（tick = 0）走的是普通扫描，冷启动不会多扫一遍全库
+    LaunchedEffect(permissionTick) { library.loadLibrary(force = permissionTick > 0L) }
 
     // 外观偏好（跟随系统 / 浅色 / 深色）与底栏配置都要最先读到：底栏可见项决定了
     // currentTab 的合法取值，晚读会让"当前 Tab 已被隐藏"的瞬间渲染出空页面
@@ -104,6 +118,88 @@ fun RainMusicApp(
     var currentTab by remember { mutableStateOf(visibleTabs.firstOrNull() ?: NavTab.SONGS) }
     val detailStack = remember { mutableStateListOf<DetailScreen>() }
     var moreSheetSong by remember { mutableStateOf<Song?>(null) }
+
+    // ---------- 分享 / 永久删除 ----------
+    val songDeleter = remember { SongDeleter(context) }
+
+    fun onSongDeleted(song: Song) {
+        library.removeSongLocally(song.id)
+        // 正在放的就是这一首：文件已经没了，不跳走的话播放器会卡在一个不存在的 Uri 上
+        if (controller.queue.value.currentSong()?.id == song.id) controller.next()
+        Toast.makeText(
+            context,
+            context.getString(R.string.delete_forever_done, song.title),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    // Android 11+ 的 MediaStore 删除必须先弹系统确认框。IntentSender 只能由 Activity 启动，
+    // 所以只能在这里挂一个 launcher，把"用户点了允许"这个结果接回来再更新界面。
+    var pendingDelete by remember { mutableStateOf<Song?>(null) }
+    val deleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val target = pendingDelete
+        pendingDelete = null
+        // 用户在系统弹窗上点了取消：什么都不做，界面保持原样
+        if (target != null && result.resultCode == Activity.RESULT_OK) onSongDeleted(target)
+    }
+
+    val deleteSong: (Song) -> Unit = { song ->
+        scope.launch {
+            when (val result = songDeleter.delete(song)) {
+                // SAF 文档与 Android 9 及以下直删：当场就完事了
+                is SongDeleter.Result.Done -> onSongDeleted(song)
+                is SongDeleter.Result.NeedsConsent -> {
+                    pendingDelete = song
+                    try {
+                        deleteLauncher.launch(
+                            IntentSenderRequest.Builder(result.intentSender).build()
+                        )
+                    } catch (e: Exception) {
+                        // 部分 ROM 会拒绝转交这个 IntentSender（或系统弹窗被禁用）
+                        pendingDelete = null
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.delete_forever_failed),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                is SongDeleter.Result.Failed -> Toast.makeText(
+                    context,
+                    context.getString(R.string.delete_forever_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val shareSong: (Song) -> Unit = { song ->
+        // 分享的是文件本体（EXTRA_STREAM），文字只是副标题。
+        // 授权用 FLAG_GRANT_READ_URI_PERMISSION：MediaStore 的 Uri 与本应用持久化的 SAF 文档
+        // 都支持把它转授给第三方应用，否则对方拿到 Uri 也读不出内容。
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = song.mimeType.ifBlank { "audio/*" }
+            putExtra(Intent.EXTRA_STREAM, song.uri)
+            putExtra(Intent.EXTRA_SUBJECT, song.title)
+            putExtra(Intent.EXTRA_TEXT, "${song.title} - ${song.displayArtist}")
+            // 授权用 FLAG_GRANT_READ_URI_PERMISSION：MediaStore 的 Uri 与本应用持久化的 SAF 文档
+            // 都支持把它转授给第三方应用，否则对方拿到 Uri 也读不出内容。
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // 从弹层（独立窗口）起 Activity 必须带 NEW_TASK，否则会被塞进本应用的任务栈
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            // 不走 Intent.createChooser：本机（MIUI + FRP 受限）的 ChooserActivity 启动后
+            // 110ms 内自杀（ChooserHelper: DESTROY，ContentCatcherManager 取不到服务），
+            // 表现为"点了分享什么都没发生"。直接 SEND 交给系统解析器，功能等价、
+            // 少一层壳，所有 ROM 都起得来。
+            context.startActivity(send)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, context.getString(R.string.share_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // 桌面快捷方式要直达的页面（目前只有"搜索"）。
     // 清空栈而不是只压栈：用户可能正停在任意层级，快捷方式的语义是"直接带我去那里"。
@@ -126,6 +222,10 @@ fun RainMusicApp(
     val artists by library.artists.collectAsStateWithLifecycle()
     val genres by library.genres.collectAsStateWithLifecycle()
     val hiddenIds by library.hiddenIds.collectAsStateWithLifecycle()
+    val covers by library.covers.collectAsStateWithLifecycle()
+    val playlists by library.playlists.collectAsStateWithLifecycle()
+    val selectedPlaylistId by library.selectedPlaylistId.collectAsStateWithLifecycle()
+    val scanState by library.scanState.collectAsStateWithLifecycle()
 
     fun pushDetail(detail: DetailScreen) {
         detailStack.add(detail)
@@ -172,7 +272,10 @@ fun RainMusicApp(
         darkTheme = darkTheme,
         seedColor = Color(settingsState.appearance.themeColor)
     ) {
-        CompositionLocalProvider(LocalGestureBindings provides gestureBindings) {
+        CompositionLocalProvider(
+            LocalGestureBindings provides gestureBindings,
+            LocalSongCovers provides covers
+        ) {
             // 绑定「什么都不做」时干脆不注册传感器，省掉持续的采样开销
             ShakeDetector(enabled = shakeAction != GestureAction.NONE) {
                 runGestureAction(shakeAction, controller)
@@ -202,13 +305,15 @@ fun RainMusicApp(
                             library = library,
                             controller = controller,
                             onSearchClick = { pushDetail(DetailScreen.Search) },
-                            onSongMore = { moreSheetSong = it }
+                            onSongMore = { moreSheetSong = it },
+                            onOpenMediaSource = { pushDetail(DetailScreen.SettingsMediaSource) }
                         )
 
                         NavTab.ALBUMS -> AlbumListScreen(
                             library = library,
                             onSearchClick = { pushDetail(DetailScreen.Search) },
-                            onAlbumClick = { pushDetail(DetailScreen.AlbumDetail(it.id)) }
+                            onAlbumClick = { pushDetail(DetailScreen.AlbumDetail(it.id)) },
+                            onOpenMediaSource = { pushDetail(DetailScreen.SettingsMediaSource) }
                         )
 
                         NavTab.PLAYING -> PlayerScreen(
@@ -230,7 +335,8 @@ fun RainMusicApp(
                         NavTab.ARTISTS -> ArtistListScreen(
                             library = library,
                             onSearchClick = { pushDetail(DetailScreen.Search) },
-                            onArtistClick = { pushDetail(DetailScreen.ArtistDetail(it.id)) }
+                            onArtistClick = { pushDetail(DetailScreen.ArtistDetail(it.id)) },
+                            onOpenMediaSource = { pushDetail(DetailScreen.SettingsMediaSource) }
                         )
 
                         NavTab.FAVORITES -> FavoritesScreen(
@@ -270,6 +376,8 @@ fun RainMusicApp(
                             settings = settings,
                             onBack = { currentTab = NavTab.SONGS },
                             onOpenUi = { pushDetail(DetailScreen.SettingsUi) },
+                            onOpenMediaSource = { pushDetail(DetailScreen.SettingsMediaSource) },
+                            onOpenAudio = { pushDetail(DetailScreen.SettingsAudio) },
                             onOpenGesture = { pushDetail(DetailScreen.SettingsGesture) },
                             onOpenPermissions = { pushDetail(DetailScreen.SettingsPermissions) },
                             onOpenLicenses = { pushDetail(DetailScreen.SettingsLicenses) },
@@ -326,6 +434,21 @@ fun RainMusicApp(
                             onOpenQuickButtons = { pushDetail(DetailScreen.SettingsQuickButtons) },
                             onOpenShortcuts = { pushDetail(DetailScreen.SettingsShortcuts) },
                             onOpenBottomBarOrder = { pushDetail(DetailScreen.SettingsBottomBar) }
+                        )
+
+                        is DetailScreen.SettingsAudio -> AudioSettingsScreen(
+                            settings = settings,
+                            audio = settingsState.audio,
+                            onBack = { popDetail() },
+                            onOpenEqualizer = { pushDetail(DetailScreen.Equalizer) }
+                        )
+
+                        is DetailScreen.SettingsMediaSource -> MediaSourceSettingsScreen(
+                            settings = settings,
+                            mediaSource = settingsState.mediaSource,
+                            scanState = scanState,
+                            onBack = { popDetail() },
+                            onRescan = { library.rescanNow() }
                         )
 
                         is DetailScreen.SettingsQuickButtons -> QuickButtonSettingsScreen(
@@ -394,7 +517,49 @@ fun RainMusicApp(
                             else hidden.hide(song.id)
                         }
                     },
+                    playlists = playlists,
+                    currentPlaylistId = selectedPlaylistId,
+                    onAddToPlaylist = { playlist ->
+                        scope.launch {
+                            val added = library.addToPlaylist(playlist.id, song.id)
+                            val message = if (added) {
+                                context.getString(R.string.playlist_added, playlist.name)
+                            } else {
+                                context.getString(R.string.playlist_already_added, playlist.name)
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    // 在弹窗里新建只是"给这首歌找个去处"，不该把列表页从当前列表拽走，
+                    // 所以 select = false；下拉里的「新建列表」才切过去
+                    onCreatePlaylistAndAdd = { name ->
+                        scope.launch {
+                            val created = library.createPlaylist(name, select = false)
+                            val message = if (created == null) {
+                                context.getString(R.string.playlist_name_exists)
+                            } else {
+                                library.addToPlaylist(created.id, song.id)
+                                context.getString(R.string.playlist_added, created.name)
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onRemoveFromCurrentPlaylist = {
+                        val current = playlists.firstOrNull { it.id == selectedPlaylistId }
+                        if (current != null) {
+                            scope.launch {
+                                library.removeFromPlaylist(current.id, song.id)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.playlist_remove_from_done, current.name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
                     onDismiss = { moreSheetSong = null },
+                    onShare = { shareSong(song) },
+                    onDelete = { deleteSong(song) },
                     onArtistClick = {
                         moreSheetSong = null
                         val artist = artists.firstOrNull { it.name == song.artist }

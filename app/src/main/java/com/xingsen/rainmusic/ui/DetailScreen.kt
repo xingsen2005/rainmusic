@@ -18,9 +18,11 @@ sealed class DetailScreen {
     object SettingsAbout : DetailScreen()
     object SettingsGesture : DetailScreen()
     object SettingsUi : DetailScreen()
+    object SettingsMediaSource : DetailScreen()
     object SettingsQuickButtons : DetailScreen()
     object SettingsShortcuts : DetailScreen()
     object SettingsBottomBar : DetailScreen()
+    object SettingsAudio : DetailScreen()
 
     /**
      * 均衡器：虽然从播放页进入（属播放子系统），但版式是整页的工具页，
@@ -34,5 +36,6 @@ sealed class DetailScreen {
             this is SettingsAbout || this is SettingsGesture ||
             this is SettingsUi || this is SettingsQuickButtons ||
             this is SettingsShortcuts || this is SettingsBottomBar ||
+            this is SettingsAudio || this is SettingsMediaSource ||
             this is Equalizer
 }

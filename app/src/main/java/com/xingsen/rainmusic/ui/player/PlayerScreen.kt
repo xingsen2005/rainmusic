@@ -69,6 +69,7 @@ import com.xingsen.rainmusic.playback.QueueState
 import com.xingsen.rainmusic.playback.SleepTimerController
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.songCoverUri
 import com.xingsen.rainmusic.ui.gesture.LocalGestureBindings
 import com.xingsen.rainmusic.ui.gesture.runGestureAction
 import com.xingsen.rainmusic.ui.gesture.skipOne
@@ -275,7 +276,7 @@ fun PlayerScreen(
                     Spacer(Modifier.height(16.dp))
                 } else {
                     CoverImage(
-                        uri = song.albumArtUri,
+                        uri = songCoverUri(song),
                         kind = CoverKind.SONG,
                         contentDescription = stringResource(R.string.action_album_art),
                         modifier = Modifier

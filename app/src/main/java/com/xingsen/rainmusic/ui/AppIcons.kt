@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
@@ -15,12 +16,17 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
@@ -129,9 +135,19 @@ object AppIcons {
     val back = Icons.AutoMirrored.Filled.ArrowBack
     val chevronRight = Icons.AutoMirrored.Filled.KeyboardArrowRight
     val chevronDown = Icons.Filled.KeyboardArrowDown
+    val chevronUp = Icons.Filled.KeyboardArrowUp
+    val playlistAdd = Icons.AutoMirrored.Filled.PlaylistAdd
+    val playlistRemove = Icons.Filled.RemoveCircleOutline
     val info = Icons.Outlined.Info
     val timer = Icons.Filled.Timer
     val share = Icons.Filled.Share
     val playlistPlay = Icons.AutoMirrored.Filled.PlaylistPlay
+    // 永久删除用 DeleteForever 而不是垃圾桶：菜单里"移除"太多，
+    // 只有一个图标明确带"不可恢复"的含义才不会被当成隐藏
+    val deleteForever = Icons.Filled.DeleteForever
+
+    // ---------- 媒体来源 ----------
+    val folder = Icons.Filled.Folder
+    val dragHandle = Icons.Filled.Menu
     val musicNote = Icons.Filled.MusicNote
 }

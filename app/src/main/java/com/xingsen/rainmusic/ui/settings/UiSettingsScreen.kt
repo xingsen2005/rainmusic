@@ -68,7 +68,11 @@ import kotlin.math.roundToInt
  *
  * 规划调整：原先单独的「个性化设置」二级页已取消，其全部条目并入本页，
  * 避免用户为了改一个歌词颜色多点一层。字体与字重按新规划不再实现，相关行与说明一并移除。
- * 高级视觉动效、状态栏沉浸仍是未来项，按既有约定"置灰 + 底部统一说明"，不删行。
+ *
+ * 分组顺序（第十三轮调整）：「语言 / 暗黑模式」→「高级视觉动效」独立成组 →
+ * 歌词外观 → 歌词外观未来项 →「底栏排序 / 长按快捷菜单 / 快捷功能按钮」。
+ * 「状态栏沉浸」已移除：本应用在 targetSdk 37 下由系统统一管理状态栏，
+ * 应用层再放一个开关既做不到效果，也和系统的 edge-to-edge 行为打架。
  */
 @Composable
 fun UiSettingsScreen(
@@ -113,6 +117,18 @@ fun UiSettingsScreen(
                     )
                 }
                 UiHint(stringResource(R.string.ui_language_hint))
+            }
+
+            // 高级视觉动效单独成组：它是页面级的全局观感开关，
+            // 混在底部的「底栏排序 / 快捷按钮」里会被误读成同类导航设置。
+            item {
+                UiCard {
+                    UiRow(
+                        label = stringResource(R.string.ui_motion),
+                        enabled = false
+                    )
+                }
+                UiHint(stringResource(R.string.ui_disabled_hint))
             }
 
             // 歌词外观：点击色值行打开取色器，描边开关与透明度直接落盘
@@ -193,39 +209,13 @@ fun UiSettingsScreen(
                         enabled = true,
                         onClick = onOpenShortcuts
                     )
-                }
-            }
-
-            item {
-                UiCard {
-                    UiRow(
-                        label = stringResource(R.string.ui_motion),
-                        enabled = false
-                    )
                     UiDivider()
                     UiRow(
                         label = stringResource(R.string.settings_quick_buttons),
                         enabled = true,
                         onClick = onOpenQuickButtons
                     )
-                    UiDivider()
-                    UiRow(
-                        label = stringResource(R.string.ui_status_bar),
-                        enabled = false,
-                        trailing = {
-                            Switch(
-                                checked = false,
-                                onCheckedChange = null,
-                                enabled = false,
-                                colors = SwitchDefaults.colors(
-                                    disabledUncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                                    disabledUncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant
-                                )
-                            )
-                        }
-                    )
                 }
-                UiHint(stringResource(R.string.ui_disabled_hint))
             }
         }
     }
@@ -440,7 +430,7 @@ private fun ColorSettingRow(label: String, color: Color, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SwitchSettingRow(
+internal fun SwitchSettingRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
