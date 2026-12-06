@@ -43,6 +43,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.data.MoreAction
+import com.xingsen.rainmusic.data.MoreActionsConfig
 import com.xingsen.rainmusic.data.Playlist
 import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
@@ -93,7 +95,9 @@ fun MoreActionsSheet(
     onCreatePlaylistAndAdd: (String) -> Unit = {},
     onRemoveFromCurrentPlaylist: () -> Unit = {},
     onShare: () -> Unit = {},
-    onDelete: () -> Unit = {}
+    onDelete: () -> Unit = {},
+    /** 菜单顺序与可见项（设置 → 更多操作排序）；默认值 = 出厂顺序 */
+    moreActions: MoreActionsConfig = MoreActionsConfig.Default
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showSongInfo by remember { mutableStateOf(false) }
@@ -266,100 +270,144 @@ fun MoreActionsSheet(
                     // 上一版给每个菜单项配一个品牌色（青/橙/橘红）会把普通操作误读成警告。
                     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
 
-                    ActionItem(stringResource(R.string.playlist_add_to), AppIcons.playlistAdd, neutral) {
-                        showPlaylistPicker = true
-                    }
-                    // 只有"当前正停在这个自建列表里"才有移除的意义：
-                    // 默认列表是全部歌曲，没有"移除"这个动作
-                    if (currentPlaylist != null) {
-                        ActionItem(
-                            label = stringResource(R.string.playlist_remove_from),
-                            icon = AppIcons.playlistRemove,
-                            tint = neutral
-                        ) {
-                            onRemoveFromCurrentPlaylist()
-                            onDismiss()
-                        }
-                    }
-                    ActionItem(stringResource(R.string.action_play_next), AppIcons.playlistPlay, neutral) {
-                        controller.playNext(song); onDismiss()
-                    }
-                    ActionItem(stringResource(R.string.label_artist, song.displayArtist), AppIcons.artistsOn, neutral, onClick = onArtistClick)
-                    ActionItem(stringResource(R.string.label_album, song.displayAlbum), AppIcons.albumsOn, neutral, onClick = onAlbumClick)
-                    ActionItem(stringResource(R.string.sheet_song_info), AppIcons.info, neutral) { showSongInfo = true }
-                    ActionItem(stringResource(R.string.sheet_sleep_timer), AppIcons.timer, neutral) { showSleepTimer = true }
-                    // A-B 循环：没在循环时进面板设两点；正在循环时这一项就是「停止」，
-                    // 用户不必再进面板点一次按钮。倒放期间整项都不出现——
-                    // A/B 是按原曲时间轴记的，镜像后同一位置指向相反的音频
-                    if (!queue.reversing) {
-                        val looping = queue.abLooping
-                        ActionItem(
-                            label = stringResource(
-                                if (looping) R.string.ab_loop_stop else R.string.ab_loop
-                            ),
-                            icon = AppIcons.abLoop,
-                            tint = if (looping) MaterialTheme.colorScheme.primary else neutral,
-                            labelColor = if (looping) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
+                    // 顺序与哪些项可见，来自设置里的「更多操作排序」；
+                    // 默认顺序就是用户给的那 11 项。
+                    // 仍有两个"条件项"不参与排序，跟着各自的宿主走：
+                    //   · 「从该列表中移除」只在自建列表出现（默认列表没有"移除"这个动作）
+                    //   · 倒放期间不出现 A-B 循环（A/B 按原曲时间轴记，镜像后指向相反音频）
+                    moreActions.visibleActions().forEach { action ->
+                        when (action) {
+                            MoreAction.ADD_TO_PLAYLIST -> {
+                                ActionItem(
+                                    stringResource(R.string.playlist_add_to),
+                                    AppIcons.playlistAdd,
+                                    neutral
+                                ) { showPlaylistPicker = true }
+                                if (currentPlaylist != null) {
+                                    ActionItem(
+                                        label = stringResource(R.string.playlist_remove_from),
+                                        icon = AppIcons.playlistRemove,
+                                        tint = neutral
+                                    ) {
+                                        onRemoveFromCurrentPlaylist()
+                                        onDismiss()
+                                    }
+                                }
                             }
-                        ) {
-                            if (looping) {
-                                // 停止即彻底作废区间：留着两点却不再循环，
-                                // 进度条上会一直挂着看不懂的旗标
-                                controller.clearAb()
-                            } else {
-                                showAbLoop = true
+
+                            MoreAction.PLAY_NEXT -> ActionItem(
+                                stringResource(R.string.action_play_next),
+                                AppIcons.playlistPlay,
+                                neutral
+                            ) { controller.playNext(song); onDismiss() }
+
+                            MoreAction.ARTIST -> ActionItem(
+                                stringResource(R.string.label_artist, song.displayArtist),
+                                AppIcons.artistsOn,
+                                neutral,
+                                onClick = onArtistClick
+                            )
+
+                            MoreAction.ALBUM -> ActionItem(
+                                stringResource(R.string.label_album, song.displayAlbum),
+                                AppIcons.albumsOn,
+                                neutral,
+                                onClick = onAlbumClick
+                            )
+
+                            MoreAction.SONG_INFO -> ActionItem(
+                                stringResource(R.string.sheet_song_info),
+                                AppIcons.info,
+                                neutral
+                            ) { showSongInfo = true }
+
+                            MoreAction.SLEEP_TIMER -> ActionItem(
+                                stringResource(R.string.sheet_sleep_timer),
+                                AppIcons.timer,
+                                neutral
+                            ) { showSleepTimer = true }
+
+                            // 没在循环时进面板设两点；正在循环时这一项就是「停止」，
+                            // 用户不必再进面板点一次按钮
+                            MoreAction.AB_LOOP -> if (!queue.reversing) {
+                                val looping = queue.abLooping
+                                ActionItem(
+                                    label = stringResource(
+                                        if (looping) R.string.ab_loop_stop else R.string.ab_loop
+                                    ),
+                                    icon = AppIcons.abLoop,
+                                    tint = if (looping) MaterialTheme.colorScheme.primary else neutral,
+                                    labelColor = if (looping) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                ) {
+                                    if (looping) {
+                                        // 停止即彻底作废区间：留着两点却不再循环，
+                                        // 进度条上会一直挂着看不懂的旗标
+                                        controller.clearAb()
+                                    } else {
+                                        showAbLoop = true
+                                    }
+                                }
                             }
+
+                            MoreAction.REVERSE -> ActionItem(
+                                label = stringResource(R.string.action_reverse),
+                                icon = AppIcons.reverse,
+                                tint = if (queue.reversing) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    neutral
+                                },
+                                labelColor = if (queue.reversing) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            ) {
+                                val wasReversing = queue.reversing
+                                controller.toggleReverse()
+                                // 开启时先把"要等几秒"讲清楚：解码整首歌是 1–3 秒的静默，
+                                // 不提示就像点了没反应
+                                Toast.makeText(
+                                    context,
+                                    if (wasReversing) R.string.reverse_off else R.string.reverse_preparing,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+
+                            MoreAction.SHARE -> ActionItem(
+                                stringResource(R.string.action_share),
+                                AppIcons.share,
+                                neutral
+                            ) {
+                                onShare()
+                                onDismiss()
+                            }
+
+                            // 隐藏是"从所有列表里消失"，不是删除；图标刻意用 visibility 而不是垃圾桶
+                            MoreAction.HIDE_SONG -> ActionItem(
+                                label = stringResource(
+                                    if (isHidden) R.string.action_unhide_song else R.string.action_hide_song
+                                ),
+                                icon = if (isHidden) AppIcons.hiddenSongsOn else AppIcons.hiddenSongs,
+                                tint = neutral
+                            ) {
+                                onToggleHidden()
+                                onDismiss()
+                            }
+
+                            // 菜单里唯一一项红色：删掉的是文件本体，不可恢复
+                            MoreAction.DELETE -> ActionItem(
+                                label = stringResource(R.string.action_delete_forever),
+                                icon = AppIcons.deleteForever,
+                                tint = MaterialTheme.colorScheme.error,
+                                labelColor = MaterialTheme.colorScheme.error
+                            ) { showDeleteConfirm = true }
                         }
                     }
-                    ActionItem(
-                        label = stringResource(R.string.action_reverse),
-                        icon = AppIcons.reverse,
-                        tint = if (queue.reversing) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            neutral
-                        },
-                        labelColor = if (queue.reversing) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
-                    ) {
-                        val wasReversing = queue.reversing
-                        controller.toggleReverse()
-                        // 开启时先把"要等几秒"讲清楚：解码整首歌是 1–3 秒的静默，
-                        // 不提示就像点了没反应
-                        Toast.makeText(
-                            context,
-                            if (wasReversing) R.string.reverse_off else R.string.reverse_preparing,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                    ActionItem(stringResource(R.string.action_share), AppIcons.share, neutral) {
-                        onShare()
-                        onDismiss()
-                    }
-                    // 隐藏是"从所有列表里消失"，不是删除；图标刻意用 visibility 而不是垃圾桶
-                    ActionItem(
-                        label = stringResource(
-                            if (isHidden) R.string.action_unhide_song else R.string.action_hide_song
-                        ),
-                        icon = if (isHidden) AppIcons.hiddenSongsOn else AppIcons.hiddenSongs,
-                        tint = neutral
-                    ) {
-                        onToggleHidden()
-                        onDismiss()
-                    }
-                    // 菜单里唯一一项红色：删掉的是文件本体，不可恢复
-                    ActionItem(
-                        label = stringResource(R.string.action_delete_forever),
-                        icon = AppIcons.deleteForever,
-                        tint = MaterialTheme.colorScheme.error,
-                        labelColor = MaterialTheme.colorScheme.error
-                    ) { showDeleteConfirm = true }
                 }
             }
         }

@@ -67,6 +67,7 @@ import com.xingsen.rainmusic.ui.player.PlayerScreen
 import com.xingsen.rainmusic.ui.settings.AboutScreen
 import com.xingsen.rainmusic.ui.settings.AudioSettingsScreen
 import com.xingsen.rainmusic.ui.settings.BottomBarOrderScreen
+import com.xingsen.rainmusic.ui.settings.MoreActionsOrderScreen
 import com.xingsen.rainmusic.ui.settings.GestureSettingsScreen
 import com.xingsen.rainmusic.ui.settings.LicensesScreen
 import com.xingsen.rainmusic.ui.settings.LongPressShortcutsScreen
@@ -105,6 +106,9 @@ fun RainMusicApp(
     val favorites = remember { FavoritesRepository(context) }
     val hidden = remember { HiddenSongsRepository(context) }
     val stats = remember { PlayStatsRepository(context) }
+    // 播放次数给「按播放次数」排序用：排序发生在列表页，这里统一 collect 一次，
+    // 免得每个页面各开一条 flow
+    val playCounts by stats.playCounts.collectAsStateWithLifecycle(emptyMap())
     val settings = remember { SettingsRepository(context) }
     val timer = remember { SleepTimerController() }
     val scope = rememberCoroutineScope()
@@ -345,6 +349,11 @@ fun RainMusicApp(
                             onOpenMediaSource = { pushDetail(DetailScreen.SettingsMediaSource) },
                             sortMode = settingsState.listSortMode,
                             onSortModeChange = { mode -> scope.launch { settings.setSortMode(mode) } },
+                            sortDescending = settingsState.listSortDescending,
+                            onSortDescendingChange = { desc ->
+                                scope.launch { settings.setSortDescending(desc) }
+                            },
+                            playCounts = playCounts,
                             // 批量隐藏：逐首写 DataStore 后由仓库 rebuild() 统一把可见集收敛，
                             // 这里不做本地摘除——两条路径同时改列表最容易出现"少了一首又跳回来"
                             onHideSongs = { ids ->
@@ -533,7 +542,8 @@ fun RainMusicApp(
                             onBack = { popDetail() },
                             onOpenQuickButtons = { pushDetail(DetailScreen.SettingsQuickButtons) },
                             onOpenShortcuts = { pushDetail(DetailScreen.SettingsShortcuts) },
-                            onOpenBottomBarOrder = { pushDetail(DetailScreen.SettingsBottomBar) }
+                            onOpenBottomBarOrder = { pushDetail(DetailScreen.SettingsBottomBar) },
+                            onOpenMoreActionsOrder = { pushDetail(DetailScreen.SettingsMoreActions) }
                         )
 
                         is DetailScreen.SettingsAudio -> AudioSettingsScreen(
@@ -562,6 +572,11 @@ fun RainMusicApp(
                         )
 
                         is DetailScreen.SettingsBottomBar -> BottomBarOrderScreen(
+                            settings = settings,
+                            onBack = { popDetail() }
+                        )
+
+                        is DetailScreen.SettingsMoreActions -> MoreActionsOrderScreen(
                             settings = settings,
                             onBack = { popDetail() }
                         )
@@ -672,7 +687,9 @@ fun RainMusicApp(
                     onAlbumClick = {
                         moreSheetSong = null
                         if (song.albumId > 0) pushDetail(DetailScreen.AlbumDetail(song.albumId))
-                    }
+                    },
+                    // 顺序与隐藏项来自设置 → 更多操作排序
+                    moreActions = settingsState.moreActions
                 )
             }
         }

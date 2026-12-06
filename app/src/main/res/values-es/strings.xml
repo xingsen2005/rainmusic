@@ -291,7 +291,6 @@
     <string name="songinfo_bit_depth">Profundidad de bits</string>
     <string name="songinfo_size">Tamaño</string>
     <string name="songinfo_format">Formato</string>
-    <string name="date_pattern">%1$d/%2$d/%3$d</string>
     <string name="permissions_title">Permisos y uso</string>
     <string name="permission_go_settings">Ir a ajustes del sistema</string>
     <string name="permission_required"> (obligatorio)</string>
@@ -339,4 +338,18 @@
     <string name="reverse_off">Reproducción inversa desactivada</string>
     <string name="reverse_preparing">Preparando la reproducción inversa…</string>
     <string name="reverse_failed">No se puede reproducir al revés: códec no compatible</string>
+    <string name="sort_by_file_size">Tamaño</string>
+    <string name="sort_by_duration">Duración</string>
+    <string name="sort_by_play_count">Reproducciones</string>
+    <string name="sort_ascending">Ascendente</string>
+    <string name="sort_descending">Descendente</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Fecha de lanzamiento</string>
+    <string name="more_actions_order_title">Orden de «Más acciones»</string>
+    <string name="more_actions_order_hint">Mantén pulsado el icono de menú de la derecha para reordenar. Arrastra abajo para ocultar ↓</string>
+    <string name="more_actions_order_all_shown">Todas las acciones están visibles</string>
+    <string name="more_actions_order_keep_one">Debe quedar al menos una acción, si no «Más acciones» quedaría vacío</string>
+    <string name="more_actions_order_footer">El bucle A-B (al reproducir al revés) y «Quitar de esta lista» aparecen automáticamente.</string>
+    <string name="artist_short">Artista</string>
+    <string name="album_short">Álbum</string>
 </resources>

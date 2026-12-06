@@ -22,6 +22,7 @@ sealed class DetailScreen {
     object SettingsQuickButtons : DetailScreen()
     object SettingsShortcuts : DetailScreen()
     object SettingsBottomBar : DetailScreen()
+    object SettingsMoreActions : DetailScreen()
     object SettingsAudio : DetailScreen()
 
     /**
@@ -36,6 +37,7 @@ sealed class DetailScreen {
             this is SettingsAbout || this is SettingsGesture ||
             this is SettingsUi || this is SettingsQuickButtons ||
             this is SettingsShortcuts || this is SettingsBottomBar ||
+            this is SettingsMoreActions ||
             this is SettingsAudio || this is SettingsMediaSource ||
             this is Equalizer
 }

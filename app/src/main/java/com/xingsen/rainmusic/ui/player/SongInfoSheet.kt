@@ -27,10 +27,8 @@ import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.ui.theme.DividerColor
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.util.FileInfoReader
+import com.xingsen.rainmusic.util.LocalizedDate
 import com.xingsen.rainmusic.util.TimeFormatter
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 歌曲信息弹窗。
@@ -54,19 +52,21 @@ fun SongInfoSheet(song: Song, modifier: Modifier = Modifier) {
         info = reader.read(song)
     }
 
-    val datePattern = stringResource(R.string.date_pattern)
-    val createdDate: String? = remember(song.dateAddedSec, datePattern) {
-        if (song.dateAddedSec > 0) {
-            SimpleDateFormat(datePattern, Locale.getDefault())
-                .format(Date(song.dateAddedSec * 1000))
-        } else null
+    // 创建时间：按当前语言的日期骨架格式化（原来把带 %1$d 占位符的资源当模式用，
+    // 屏幕上显示的是 "%1$4 年%2$4 月 %1$4 日"）
+    val createdDate: String? = remember(song.dateAddedSec) {
+        if (song.dateAddedSec > 0) LocalizedDate.format(song.dateAddedSec * 1000) else null
     }
+    // 发行时间：MediaStore 的 YEAR 标签，读不到就是 0 → 显示 "—"（用户要求这一项常在）
+    val unknown = stringResource(R.string.value_unknown)
+    val releaseYear = song.year.takeIf { it > 0 }?.toString() ?: unknown
 
     val rows = buildList<Pair<String, String?>> {
         add(stringResource(R.string.songinfo_title) to song.title)
         add(stringResource(R.string.songinfo_artist) to song.displayArtist)
         add(stringResource(R.string.songinfo_album) to song.displayAlbum)
         add(stringResource(R.string.songinfo_created) to createdDate)
+        add(stringResource(R.string.songinfo_release_year) to releaseYear)
         add(stringResource(R.string.songinfo_duration) to TimeFormatter.duration(song.durationMs))
         add(stringResource(R.string.songinfo_bitrate) to info?.bitrateKbps?.let { "$it kbps" })
         add(stringResource(R.string.songinfo_sample_rate) to info?.sampleRateHz?.let { "$it Hz" })

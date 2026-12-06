@@ -291,7 +291,6 @@
     <string name="songinfo_bit_depth">ビット深度</string>
     <string name="songinfo_size">サイズ</string>
     <string name="songinfo_format">形式</string>
-    <string name="date_pattern">%1$d年%2$d月%3$d日</string>
     <string name="permissions_title">権限の申請と使用状況</string>
     <string name="permission_go_settings">システム設定を開く</string>
     <string name="permission_required">（必須）</string>
@@ -339,4 +338,18 @@
     <string name="reverse_off">逆再生オフ</string>
     <string name="reverse_preparing">逆再生を準備しています…</string>
     <string name="reverse_failed">この曲は逆再生できません（非対応のコーデック）</string>
+    <string name="sort_by_file_size">ファイルサイズ</string>
+    <string name="sort_by_duration">長さ</string>
+    <string name="sort_by_play_count">再生回数</string>
+    <string name="sort_ascending">昇順</string>
+    <string name="sort_descending">降順</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">発売日</string>
+    <string name="more_actions_order_title">その他の操作の並び順</string>
+    <string name="more_actions_order_hint">右側のメニューアイコンを押したまま並べ替えできます。下にドラッグすると非表示になります ↓</string>
+    <string name="more_actions_order_all_shown">すべての項目を表示中</string>
+    <string name="more_actions_order_keep_one">少なくとも 1 項目は残してください。すべて非表示にすると空のメニューになります</string>
+    <string name="more_actions_order_footer">逆再生時の A-B リピート、自建リストの「このリストから削除」は再生状態で自動的に表示されます。</string>
+    <string name="artist_short">アーティスト</string>
+    <string name="album_short">アルバム</string>
 </resources>

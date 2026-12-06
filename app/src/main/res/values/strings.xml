@@ -258,7 +258,6 @@
     <string name="songinfo_bit_depth">位深</string>
     <string name="songinfo_size">大小</string>
     <string name="songinfo_format">格式</string>
-    <string name="date_pattern">%1$d 年 %2$d 月 %3$d 日</string>
     <string name="permissions_title">权限申请与使用情况说明</string>
     <string name="permission_go_settings">前往系统设置</string>
     <string name="permission_required">（必须）</string>
@@ -369,4 +368,18 @@
     <string name="reverse_off">已关闭倒放</string>
     <string name="reverse_preparing">正在准备倒放…</string>
     <string name="reverse_failed">无法倒放这首歌：编码不支持</string>
+    <string name="sort_by_file_size">文件大小</string>
+    <string name="sort_by_duration">时长</string>
+    <string name="sort_by_play_count">播放次数</string>
+    <string name="sort_ascending">升序</string>
+    <string name="sort_descending">降序</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">发行时间</string>
+    <string name="more_actions_order_title">更多操作排序</string>
+    <string name="more_actions_order_hint">按住右侧菜单图标可拖动排序；拖到下方即从「更多操作」里隐藏 ↓</string>
+    <string name="more_actions_order_all_shown">所有菜单项都在展示</string>
+    <string name="more_actions_order_keep_one">至少要保留一项，否则「更多操作」会是一个空弹窗</string>
+    <string name="more_actions_order_footer">倒放时的 A-B 循环、自建列表里的「从该列表中移除」由播放状态自动出现，不受这里控制。</string>
+    <string name="artist_short">艺术家</string>
+    <string name="album_short">专辑</string>
 </resources>

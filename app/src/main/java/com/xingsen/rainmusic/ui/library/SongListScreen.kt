@@ -43,7 +43,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,6 +115,11 @@ fun SongListScreen(
     /** 默认列表的排序方式（自建列表仍按添加顺序，顺序即用户意图） */
     sortMode: SortMode,
     onSortModeChange: (SortMode) -> Unit,
+    /** 升序/降序：只作用于默认列表的字段排序，自建列表的顺序由用户拖出来 */
+    sortDescending: Boolean,
+    onSortDescendingChange: (Boolean) -> Unit,
+    /** 播放次数（"按播放次数"排序要读它；从没播过的按 0 算） */
+    playCounts: Map<Long, Int>,
     /** 批量隐藏（多选「隐藏」）：只传 id，仓库负责从可见集里摘掉 */
     onHideSongs: (Set<Long>) -> Unit,
     /** 批量加入已有歌单 */
@@ -150,9 +160,11 @@ fun SongListScreen(
     // 默认列表跟随用户选的排序方式；自建列表保持用户添加的顺序——顺序本身就是用户表达的一部分。
     // 洗过牌的列表用洗好的顺序覆盖排序：用户点了「随机」就是想看到顺序变了，
     // 再按标题排一遍等于当场把他的操作撤销掉。
-    val sorted = remember(displaySongs, selectedPlaylistId, sortMode, shuffleOrder) {
+    val sorted = remember(displaySongs, selectedPlaylistId, sortMode, sortDescending, shuffleOrder, playCounts) {
         val ordered = if (shuffleOrder == null) {
-            if (selectedPlaylistId == Playlist.DEFAULT_ID) displaySongs.sortedWith(sortMode.comparator())
+            if (selectedPlaylistId == Playlist.DEFAULT_ID) {
+                displaySongs.sortedWith(sortMode.comparator(sortDescending, playCounts))
+            }
             else displaySongs
         } else {
             val byId = displaySongs.associateBy { it.id }
@@ -206,11 +218,11 @@ fun SongListScreen(
     // 多选：集合非空即进入多选态，不另设布尔量——两处状态一旦不同步就会出"多选条在、选中却为零"的怪相
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val selectionMode = selectedIds.isNotEmpty()
-    // 字母索引：只在「默认列表 + 按标题排序 + 未洗牌 + 非多选」时出现。
-    // 排序不是标题时按首字母跳会跳到不相干的位置；洗过牌之后整个列表没有字母序可言，
-    // 索引跳过去只能跳到乱序里的某一行；多选时它贴在最右与勾选框抢同一列。
+    // 字母索引：只要当前排序**能产生字母序**就显示（按名称的三个字段），
+    // 降序时字母条同步翻成 Z-A/#。按大小/时长/次数排的时候首字母跳转没有意义；
+    // 洗过牌的列表没有字母序可言；多选时它贴在最右与勾选框抢同一列——这三种情况隐藏。
     val alphabetVisible = selectedPlaylistId == Playlist.DEFAULT_ID &&
-        sortMode == SortMode.TITLE_ASC && shuffleOrder == null && !selectionMode
+        sortMode.alphabetical && shuffleOrder == null && !selectionMode
     var showBulkPlaylistPicker by remember { mutableStateOf(false) }
     // 非 null = 这次「新建列表」是从多选条进来的，创建成功后要把这批歌加进去
     var bulkCreatePending by remember { mutableStateOf<Set<Long>?>(null) }
@@ -240,14 +252,22 @@ fun SongListScreen(
      * 否则跳中文的 A。这样两段都能被索引条够到，不必靠手滚。
      * 第三段（日韩/符号）的 initial 恒为 `#`，走 [SortKeyUtil.Tier.OTHER] 那条分支。
      */
+    // 索引用哪一个字段的首字母：跟着当前排序字段走。
+    // 按专辑排序时却用标题首字母跳，点 B 会落在某首标题以 B 开头的歌上，
+    // 而它周围的专辑跟 B 毫无关系——索引条就成了装饰。
+    val letterOf: (Song) -> String = when (sortMode) {
+        SortMode.ALBUM -> { song ->
+            SortKeyUtil.initial(SortKeyUtil.sortKey(song.displayAlbum))
+        }
+        SortMode.ARTIST -> { song ->
+            SortKeyUtil.initial(SortKeyUtil.sortKey(song.displayArtist))
+        }
+        // 标题排序直接用扫描期算好的 initial，不重复转写
+        else -> { song -> song.initial }
+    }
+
     fun jumpTo(letter: String) {
-        val target = SortKeyUtil.tieredTargetIndex(
-            items = sorted,
-            letter = letter,
-            current = listState.firstVisibleItemIndex,
-            initialOf = { it.initial },
-            nameOf = { it.title }
-        )
+        val target = SortKeyUtil.targetIndex(sorted, letter, letterOf)
         if (target >= 0) {
             scope.launch { listState.animateScrollToItem(target) }
         }
@@ -439,7 +459,7 @@ fun SongListScreen(
                         Icon(
                             imageVector = AppIcons.sort,
                             contentDescription = stringResource(R.string.action_sort),
-                            tint = if (sortMode == SortMode.TITLE_ASC) {
+                            tint = if (sortMode == SortMode.TITLE && !sortDescending) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             } else {
                                 MaterialTheme.colorScheme.primary
@@ -523,6 +543,7 @@ fun SongListScreen(
                 }
                 if (alphabetVisible) AlphabetIndex(
                     onLetterSelected = { jumpTo(it) },
+                    descending = sortDescending,
                     // 28dp：左移一档（原来 20dp 贴死右边缘，用户反馈"过于靠右"），
                     // 同时让触摸条右端刚好落在三点按钮槽位之外，避免抢走三点的点击
                     modifier = Modifier
@@ -679,7 +700,15 @@ fun SongListScreen(
                 hazeState = listHaze,
                 shadow = Elevation.floating
             ) {
-                Column(modifier = Modifier.width(180.dp).padding(vertical = 6.dp)) {
+                Column(modifier = Modifier.width(180.dp).padding(vertical = 8.dp)) {
+                    // 方向开关放在字段之上：先定"哪头在前"，再挑"比什么"，
+                    // 这样切换字段时用户已经看见方向，不会选完才发现是从小到大
+                    SortDirectionToggle(
+                        descending = sortDescending,
+                        onChange = onSortDescendingChange,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
                     SortMode.entries.forEach { mode ->
                         SortOptionRow(
                             label = stringResource(mode.labelRes()),
@@ -906,34 +935,50 @@ private fun PlaylistOption(
  * 与右侧字母索引的同序要求一致；专辑/艺术家两种排序也套同一套分段，
  * 否则"按专辑排"会把日韩专辑混到最前面。
  */
-private fun SortMode.comparator(): Comparator<Song> {
-    val byTitle = compareBy<Song> { SortKeyUtil.tierOf(it.title).ordinal }
-        .thenBy { SortKeyUtil.secondaryKey(it.title) }
-        .thenBy { it.title.lowercase() }
-    fun byAlbum(song: Song) = song.displayAlbum.lowercase()
-    fun byArtist(song: Song) = song.displayArtist.lowercase()
+private fun SortMode.comparator(
+    descending: Boolean,
+    playCounts: Map<Long, Int>
+): Comparator<Song> {
+    // 名称类字段：中文与英文混排成一段 A-Z（中文走拼音键），其它语言收在末尾的 # 段。
+    // 段顺序恒为升序，descending 只翻段内——否则 # 段会在降序时被顶到最前面。
+    fun byName(nameOf: (Song) -> String): Comparator<Song> {
+        val tier = compareBy<Song> { SortKeyUtil.tierOf(nameOf(it)).ordinal }
+        return if (descending) {
+            tier.thenByDescending { SortKeyUtil.secondaryKey(nameOf(it)) }
+        } else {
+            tier.thenBy { SortKeyUtil.secondaryKey(nameOf(it)) }
+        }
+    }
+
+    fun byValue(value: (Song) -> Long): Comparator<Song> =
+        if (descending) compareByDescending(value) else compareBy(value)
+
     return when (this) {
-        SortMode.TITLE_ASC -> byTitle
-        SortMode.ALBUM -> compareBy<Song> { SortKeyUtil.tierOf(it.displayAlbum).ordinal }
-            .thenBy { byAlbum(it) }
+        SortMode.TITLE -> byName { it.title }.thenBy { it.title.lowercase() }
+        SortMode.ALBUM -> byName { it.displayAlbum }
             .thenBy { it.track }
             .thenBy { it.sortKey.lowercase() }
-        SortMode.ARTIST -> compareBy<Song> { SortKeyUtil.tierOf(it.displayArtist).ordinal }
-            .thenBy { byArtist(it) }
-            .thenBy { byAlbum(it) }
+        SortMode.ARTIST -> byName { it.displayArtist }
+            .thenBy { it.displayAlbum.lowercase() }
             .thenBy { it.track }
             .thenBy { it.sortKey.lowercase() }
-        // 新加入的在前：用户找"刚下载的那首"时不会往下滚
-        SortMode.DATE_ADDED -> compareByDescending<Song> { it.dateAddedSec }
+        SortMode.DATE_ADDED -> byValue { it.dateAddedSec }
+        SortMode.FILE_SIZE -> byValue { it.sizeBytes }
+        SortMode.DURATION -> byValue { it.durationMs }
+        // 从没播过的按 0 排：升序时它们在最前，降序时在最后（"最常听的"排最前）
+        SortMode.PLAY_COUNT -> byValue { (playCounts[it.id] ?: 0).toLong() }
     }
 }
 
 @StringRes
 private fun SortMode.labelRes(): Int = when (this) {
-    SortMode.TITLE_ASC -> R.string.sort_by_title
+    SortMode.TITLE -> R.string.sort_by_title
     SortMode.ALBUM -> R.string.sort_by_album
     SortMode.ARTIST -> R.string.sort_by_artist
     SortMode.DATE_ADDED -> R.string.sort_by_date_added
+    SortMode.FILE_SIZE -> R.string.sort_by_file_size
+    SortMode.DURATION -> R.string.sort_by_duration
+    SortMode.PLAY_COUNT -> R.string.sort_by_play_count
 }
 
 /**
@@ -999,6 +1044,94 @@ private fun SortOptionRow(label: String, selected: Boolean, onClick: () -> Unit)
                 modifier = Modifier.size(Size.iconSmall)
             )
         }
+    }
+}
+
+/**
+ * 升序 / 降序两段开关。
+ *
+ * 移植自 Lucian UX/UI #416「Tabs」的滑块做法（MIT）：容器 4dp 内边距 + 14dp 圆角，
+ * 滑块 10dp 圆角、白底、内描边 + 双层投影；滑块位移用 `cubic-bezier(.3,1.25,.45,1)`，
+ * 控制点 y 大于 1 会轻微超调，落位时有"橡皮归位"的手感。
+ * 去程/回程时长不对称（620ms / 380ms）也是原设计的意图：拖出去慢、弹回来快。
+ */
+@Composable
+private fun SortDirectionToggle(
+    descending: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val radius = RoundedCornerShape(14.dp)
+    val thumbRadius = RoundedCornerShape(10.dp)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(radius)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), radius)
+            .padding(4.dp)
+    ) {
+        val segWidth = maxWidth / 2
+        val offset by animateDpAsState(
+            targetValue = if (descending) segWidth else 0.dp,
+            animationSpec = tween(
+                durationMillis = if (descending) 620 else 380,
+                easing = CubicBezierEasing(0.3f, 1.25f, 0.45f, 1f)
+            ),
+            label = "sortThumb"
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = offset)
+                .width(segWidth)
+                .fillMaxHeight()
+                .shadow(1.dp, thumbRadius)
+                .background(MaterialTheme.colorScheme.surface, thumbRadius)
+        )
+        Row(modifier = Modifier.fillMaxSize()) {
+            SortDirectionLabel(
+                text = stringResource(R.string.sort_ascending),
+                selected = !descending,
+                modifier = Modifier.weight(1f)
+            ) { onChange(false) }
+            SortDirectionLabel(
+                text = stringResource(R.string.sort_descending),
+                selected = descending,
+                modifier = Modifier.weight(1f)
+            ) { onChange(true) }
+        }
+    }
+}
+
+@Composable
+private fun SortDirectionLabel(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
     }
 }
 

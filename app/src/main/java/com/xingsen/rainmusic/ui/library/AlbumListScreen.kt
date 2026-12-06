@@ -59,11 +59,7 @@ fun AlbumListScreen(
     // 三段排序（中文 → 其它语言 → #）必须与右侧索引条 A-Z/# 同序，
     // 否则点 "#" 会跳到页首、点 "A" 却落在中日韩专辑之后
     val sorted = remember(albums) {
-        albums.sortedWith(
-            compareBy<Album> { SortKeyUtil.tierOf(it.displayName).ordinal }
-                .thenBy { SortKeyUtil.secondaryKey(it.displayName) }
-                .thenBy { it.displayName.lowercase() }
-        )
+        albums.sortedWith(SortKeyUtil.byName(nameOf = { it.displayName }))
     }
     val savedScroll = remember { library.scrollPositionFor("albums") }
     val gridState = rememberLazyGridState(savedScroll.first, savedScroll.second)
@@ -79,13 +75,7 @@ fun AlbumListScreen(
     val scope = rememberCoroutineScope()
 
     fun jumpTo(letter: String) {
-        val index = SortKeyUtil.tieredTargetIndex(
-            items = sorted,
-            letter = letter,
-            current = gridState.firstVisibleItemIndex * 2,
-            initialOf = { it.initial },
-            nameOf = { it.displayName }
-        )
+        val index = SortKeyUtil.targetIndex(sorted, letter) { it.initial }
         if (index >= 0) scope.launch { gridState.animateScrollToItem(index / 2) }
     }
 

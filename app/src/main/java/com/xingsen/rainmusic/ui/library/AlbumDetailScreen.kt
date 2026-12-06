@@ -187,11 +187,24 @@ fun AlbumDetailScreen(
             }
         }
         item {
-            // 缺失的统计项直接不渲染，而不是显示一个占位破折号
+            // 三项固定显示（歌曲 / 总时长 / 发行时间）。发行时间优先用专辑聚合时带上的年份，
+            // 没有就退到专辑内任意一首歌的 YEAR 标签——同一张碟的曲目年份基本一致，
+            // 取第一首非 0 的值就够，不必为它单独扫一遍文件。
+            // 真的一年都读不到时显示 "—"：这一项是用户主动要求新增的，空着会让人以为界面没做完。
+            val releaseYear = remember(album.id, album.year, albumSongs) {
+                album.year.takeIf { it > 0 }
+                    ?: albumSongs.firstNotNullOfOrNull { it.year.takeIf { y -> y > 0 } }
+            }
+            val unknown = stringResource(R.string.value_unknown)
             val stats = buildList {
                 add(albumSongs.size.toString() to stringResource(R.string.album_songs))
-                if (album.totalDurationMs > 0) add(TimeFormatter.duration(album.totalDurationMs) to stringResource(R.string.album_total_duration))
-                if (album.year > 0) add(album.year.toString() to stringResource(R.string.album_release_year))
+                add(
+                    (if (album.totalDurationMs > 0) TimeFormatter.duration(album.totalDurationMs) else unknown)
+                        to stringResource(R.string.album_total_duration)
+                )
+                // 用户口径统一叫「发行时间」：原来这里叫「发行年份」，与歌曲信息里新增的
+                // 「发行时间」同一个值两个名字，看起来像两个不同的字段
+                add((releaseYear?.toString() ?: unknown) to stringResource(R.string.songinfo_release_year))
             }
             Row(
                 modifier = Modifier

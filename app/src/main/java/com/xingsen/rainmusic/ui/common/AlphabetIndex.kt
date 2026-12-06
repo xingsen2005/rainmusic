@@ -52,9 +52,11 @@ import kotlin.math.roundToInt
 fun AlphabetIndex(
     onLetterSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
-    activeLetter: String? = null
+    activeLetter: String? = null,
+    /** 列表降序时字母条也翻成 Z-A（`#` 仍在末尾）：两处反着看会让人点错方向 */
+    descending: Boolean = false
 ) {
-    val letters = SortKeyUtil.orderedInitials()
+    val letters = SortKeyUtil.orderedInitials(descending)
     var localActive by remember { mutableStateOf<String?>(null) }
     // 只有手指按在上面时才显示气泡；离开后气泡消失，但高亮保留（表示"上次跳到的位置"）
     var touching by remember { mutableStateOf(false) }

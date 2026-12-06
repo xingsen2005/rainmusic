@@ -291,7 +291,6 @@
     <string name="songinfo_bit_depth">Résolution</string>
     <string name="songinfo_size">Taille</string>
     <string name="songinfo_format">Format</string>
-    <string name="date_pattern">%1$d/%2$d/%3$d</string>
     <string name="permissions_title">Autorisations et utilisation</string>
     <string name="permission_go_settings">Ouvrir les paramètres système</string>
     <string name="permission_required"> (obligatoire)</string>
@@ -339,4 +338,18 @@
     <string name="reverse_off">Lecture inversée désactivée</string>
     <string name="reverse_preparing">Préparation de la lecture inversée…</string>
     <string name="reverse_failed">Impossible de lire ce titre à l’envers : codec non pris en charge</string>
+    <string name="sort_by_file_size">Taille du fichier</string>
+    <string name="sort_by_duration">Durée</string>
+    <string name="sort_by_play_count">Écoutes</string>
+    <string name="sort_ascending">Croissant</string>
+    <string name="sort_descending">Décroissant</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Date de sortie</string>
+    <string name="more_actions_order_title">Ordre des actions supplémentaires</string>
+    <string name="more_actions_order_hint">Maintenez l\'icône de menu à droite pour réorganiser. Faites glisser vers le bas pour masquer ↓</string>
+    <string name="more_actions_order_all_shown">Toutes les actions sont affichées</string>
+    <string name="more_actions_order_keep_one">Gardez au moins une action, sinon « Actions supplémentaires » serait vide</string>
+    <string name="more_actions_order_footer">La boucle A-B (en lecture inversée) et « Retirer de cette liste » apparaissent automatiquement.</string>
+    <string name="artist_short">Artiste</string>
+    <string name="album_short">Album</string>
 </resources>

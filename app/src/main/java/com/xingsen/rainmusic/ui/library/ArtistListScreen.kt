@@ -56,11 +56,7 @@ fun ArtistListScreen(
 
     // 三段排序（中文 → 其它语言 → #）：与专辑页、歌单页同一套口径
     val sorted = remember(artists) {
-        artists.sortedWith(
-            compareBy<Artist> { SortKeyUtil.tierOf(it.displayName).ordinal }
-                .thenBy { SortKeyUtil.secondaryKey(it.displayName) }
-                .thenBy { it.displayName.lowercase() }
-        )
+        artists.sortedWith(SortKeyUtil.byName(nameOf = { it.displayName }))
     }
 
     val savedScroll = remember { library.scrollPositionFor("artists") }
@@ -137,8 +133,10 @@ fun ArtistListScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = Size.rowMinHeight)
-                        .padding(horizontal = Space.gutter, vertical = 4.dp)
+                        .heightIn(min = Size.songRowHeight)
+                        // 与歌曲行同高同内边距（64dp / 上下 8dp）。原来用 56dp + 4dp，
+                        // 圆形头像之间只隔 8dp，滚动时像一整块板；用户反馈"间隙较小"
+                        .padding(horizontal = Space.gutter, vertical = 8.dp)
                         .clickable { onArtistClick(artist) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {

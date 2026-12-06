@@ -291,7 +291,6 @@
     <string name="songinfo_bit_depth">Bit depth</string>
     <string name="songinfo_size">Size</string>
     <string name="songinfo_format">Format</string>
-    <string name="date_pattern">%1$d/%2$d/%3$d</string>
     <string name="permissions_title">Permissions and usage</string>
     <string name="permission_go_settings">Go to system settings</string>
     <string name="permission_required"> (required)</string>
@@ -339,4 +338,18 @@
     <string name="reverse_off">Reverse playback off</string>
     <string name="reverse_preparing">Preparing reverse playback…</string>
     <string name="reverse_failed">Cannot reverse this song: unsupported codec</string>
+    <string name="sort_by_file_size">File size</string>
+    <string name="sort_by_duration">Duration</string>
+    <string name="sort_by_play_count">Play count</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Release date</string>
+    <string name="more_actions_order_title">More actions order</string>
+    <string name="more_actions_order_hint">Hold the menu icon on the right to reorder. Drag an item below to hide it from "More actions" ↓</string>
+    <string name="more_actions_order_all_shown">All actions are shown</string>
+    <string name="more_actions_order_keep_one">Keep at least one action, otherwise "More actions" would be empty</string>
+    <string name="more_actions_order_footer">A-B loop (when reversing) and "Remove from this playlist" appear automatically based on playback state.</string>
+    <string name="artist_short">Artist</string>
+    <string name="album_short">Album</string>
 </resources>

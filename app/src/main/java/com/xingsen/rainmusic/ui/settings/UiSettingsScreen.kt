@@ -83,6 +83,7 @@ fun UiSettingsScreen(
     onOpenQuickButtons: () -> Unit,
     onOpenShortcuts: () -> Unit,
     onOpenBottomBarOrder: () -> Unit,
+    onOpenMoreActionsOrder: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by settings.state.collectAsStateWithLifecycle(SettingsUiState())
@@ -204,6 +205,12 @@ fun UiSettingsScreen(
                         label = stringResource(R.string.personalize_bottom_bar_order),
                         enabled = true,
                         onClick = onOpenBottomBarOrder
+                    )
+                    UiDivider()
+                    UiRow(
+                        label = stringResource(R.string.more_actions_order_title),
+                        enabled = true,
+                        onClick = onOpenMoreActionsOrder
                     )
                     UiDivider()
                     UiRow(

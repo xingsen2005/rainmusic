@@ -82,11 +82,7 @@ fun ArtistDetailScreen(
     }
     val artistSongs = remember(songs, artist.id) {
         songs.filter { it.artistId == artist.id }
-            .sortedWith(
-                compareBy<Song> { SortKeyUtil.tierOf(it.title).ordinal }
-                    .thenBy { SortKeyUtil.secondaryKey(it.title) }
-                    .thenBy { it.title.lowercase() }
-            )
+            .sortedWith(SortKeyUtil.byName(nameOf = { it.title }))
     }
     val queue by controller.queue.collectAsStateWithLifecycle()
     val playingId = queue.currentSong()?.id

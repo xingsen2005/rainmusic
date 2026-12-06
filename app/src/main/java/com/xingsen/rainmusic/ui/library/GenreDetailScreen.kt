@@ -62,9 +62,7 @@ fun GenreDetailScreen(
 
     LaunchedEffect(genre.id) {
         songs = library.songsOfGenre(genre.id).sortedWith(
-            compareBy<Song> { SortKeyUtil.tierOf(it.title).ordinal }
-                .thenBy { SortKeyUtil.secondaryKey(it.title) }
-                .thenBy { it.title.lowercase() }
+            SortKeyUtil.byName(nameOf = { it.title })
         )
         loaded = true
     }

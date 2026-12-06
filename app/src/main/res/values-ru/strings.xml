@@ -291,7 +291,6 @@
     <string name="songinfo_bit_depth">Разрядность</string>
     <string name="songinfo_size">Размер</string>
     <string name="songinfo_format">Формат</string>
-    <string name="date_pattern">%1$d.%2$d.%3$d</string>
     <string name="permissions_title">Разрешения и их использование</string>
     <string name="permission_go_settings">Открыть системные настройки</string>
     <string name="permission_required"> (обязательно)</string>
@@ -339,4 +338,18 @@
     <string name="reverse_off">Обратное воспроизведение выкл.</string>
     <string name="reverse_preparing">Подготовка обратного воспроизведения…</string>
     <string name="reverse_failed">Нельзя воспроизвести эту песню в обратном порядке: кодек не поддерживается</string>
+    <string name="sort_by_file_size">Размер файла</string>
+    <string name="sort_by_duration">Длительность</string>
+    <string name="sort_by_play_count">Прослушивания</string>
+    <string name="sort_ascending">По возрастанию</string>
+    <string name="sort_descending">По убыванию</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Дата выхода</string>
+    <string name="more_actions_order_title">Порядок «Других действий»</string>
+    <string name="more_actions_order_hint">Удерживайте значок меню справа, чтобы изменить порядок. Перетащите вниз, чтобы скрыть ↓</string>
+    <string name="more_actions_order_all_shown">Все действия показаны</string>
+    <string name="more_actions_order_keep_one">Должно остаться хотя бы одно действие, иначе меню будет пустым</string>
+    <string name="more_actions_order_footer">Цикл A-B (при обратном воспроизведении) и «Убрать из этого списка» появляются автоматически.</string>
+    <string name="artist_short">Исполнитель</string>
+    <string name="album_short">Альбом</string>
 </resources>

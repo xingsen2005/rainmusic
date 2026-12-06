@@ -20,19 +20,47 @@ import kotlinx.coroutines.flow.map
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
-enum class SortMode { TITLE_ASC, ALBUM, ARTIST, DATE_ADDED }
+/**
+ * 列表排序字段。
+ *
+ * 与方向（升序/降序）分开存：字段决定"比什么"，`listSortDescending` 决定"哪头在前"。
+ * 七个字段 × 两个方向如果都做成枚举项就是 14 项，菜单里翻两屏才选得完。
+ */
+enum class SortMode {
+    TITLE, ALBUM, ARTIST, DATE_ADDED, FILE_SIZE, DURATION, PLAY_COUNT;
+
+    /**
+     * 这个字段是否产生字母序——决定右侧 A-Z/# 索引条出不出来。
+     *
+     * 按大小/时长/次数排的时候，"点一下 B 跳到 B 开头的歌"没有意义，
+     * 索引条只会误导；按名称的三个字段才显示（降序时显示 Z-A/#）。
+     */
+    val alphabetical: Boolean
+        get() = this == TITLE || this == ALBUM || this == ARTIST
+
+    companion object {
+        /** 兼容旧值：第一版叫 TITLE_ASC，语义就是"按标题" */
+        fun fromName(raw: String?): SortMode = when (raw) {
+            null -> TITLE
+            "TITLE_ASC" -> TITLE
+            else -> runCatching { valueOf(raw) }.getOrDefault(TITLE)
+        }
+    }
+}
 
 /** 设置状态唯一事实源（DataStore Preferences） */
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val dynamicColor: Boolean = false,
-    val listSortMode: SortMode = SortMode.TITLE_ASC,
+    val listSortMode: SortMode = SortMode.TITLE,
+    val listSortDescending: Boolean = false,
     val disabledEntryNoticeShown: Boolean = false,
     val quickButtons: QuickButtonConfig = QuickButtonConfig.Default,
     val shortcuts: ShortcutConfig = ShortcutConfig.Default,
     val appearance: LyricAppearance = LyricAppearance.Default,
     val nav: NavConfig = NavConfig.Default,
+    val moreActions: MoreActionsConfig = MoreActionsConfig.Default,
     val audio: AudioConfig = AudioConfig.Default,
     val mediaSource: MediaSourceConfig = MediaSourceConfig.Default
 )
@@ -46,14 +74,14 @@ class SettingsRepository(private val context: Context) {
             }.getOrDefault(ThemeMode.SYSTEM),
             language = AppLanguage.fromName(prefs[KEY_LANGUAGE]),
             dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: false,
-            listSortMode = runCatching {
-                SortMode.valueOf(prefs[KEY_SORT_MODE] ?: SortMode.TITLE_ASC.name)
-            }.getOrDefault(SortMode.TITLE_ASC),
+            listSortMode = SortMode.fromName(prefs[KEY_SORT_MODE]),
+            listSortDescending = prefs[KEY_SORT_DESCENDING] ?: false,
             disabledEntryNoticeShown = prefs[KEY_DISABLED_NOTICE] ?: false,
             quickButtons = readQuickButtons(prefs),
             shortcuts = readShortcuts(prefs),
             appearance = readAppearance(prefs),
             nav = readNav(prefs),
+            moreActions = readMoreActions(prefs),
             audio = readAudio(prefs),
             mediaSource = readMediaSource(prefs)
         )
@@ -63,6 +91,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLanguage(language: AppLanguage) = edit { it[KEY_LANGUAGE] = language.name }
     suspend fun setDynamicColor(enabled: Boolean) = edit { it[KEY_DYNAMIC_COLOR] = enabled }
     suspend fun setSortMode(mode: SortMode) = edit { it[KEY_SORT_MODE] = mode.name }
+    suspend fun setSortDescending(descending: Boolean) =
+        edit { it[KEY_SORT_DESCENDING] = descending }
     suspend fun markDisabledNoticeShown() = edit { it[KEY_DISABLED_NOTICE] = true }
 
     // ---------- 侧边快捷功能按钮 ----------
@@ -112,6 +142,17 @@ class SettingsRepository(private val context: Context) {
         val safe = config.sanitized()
         prefs[KEY_NAV_ORDER] = safe.order.joinToString(",") { it.name }
         prefs[KEY_NAV_VISIBLE] = safe.visible.map { it.name }.toSet()
+    }
+
+    // ---------- 「更多操作」顺序与可见性 ----------
+
+    /** 整体写入：拖拽落定一次写完 order 与 hidden，避免两次写之间出现中间态 */
+    suspend fun setMoreActionsConfig(config: MoreActionsConfig) = edit { prefs ->
+        val safe = config.sanitized()
+        prefs[KEY_MORE_ACTIONS_ORDER] = safe.order.joinToString(",") { it.name }
+        prefs[KEY_MORE_ACTIONS_HIDDEN] = safe.order
+            .filter { it !in safe.visible }
+            .joinToString(",") { it.name }
     }
 
     // ---------- 播放模式 ----------
@@ -196,6 +237,9 @@ class SettingsRepository(private val context: Context) {
             prefs.remove(KEY_LANGUAGE)
             prefs.remove(KEY_DYNAMIC_COLOR)
             prefs.remove(KEY_SORT_MODE)
+            prefs.remove(KEY_SORT_DESCENDING)
+            prefs.remove(KEY_MORE_ACTIONS_ORDER)
+            prefs.remove(KEY_MORE_ACTIONS_HIDDEN)
             prefs.remove(KEY_DISABLED_NOTICE)
             prefs.remove(KEY_QUICK_ENABLED)
             prefs.remove(KEY_QUICK_LEFT)
@@ -302,6 +346,30 @@ class SettingsRepository(private val context: Context) {
         return NavConfig(order = order, visible = visible).sanitized()
     }
 
+    /**
+     * 「更多操作」配置。
+     *
+     * 存「被隐藏的项」而不是「可见的项」：以后往弹窗里加新菜单项时，
+     * 老用户的存档里没有它 → 自然就是可见的，不需要再做一次"补齐"迁移。
+     */
+    private fun readMoreActions(prefs: Preferences): MoreActionsConfig {
+        val defaults = MoreActionsConfig.Default
+        val storedOrder = prefs[KEY_MORE_ACTIONS_ORDER]
+        val order = if (storedOrder.isNullOrBlank()) {
+            defaults.order
+        } else {
+            storedOrder.split(',').mapNotNull(MoreAction::fromName)
+        }
+        val storedHidden = prefs[KEY_MORE_ACTIONS_HIDDEN]
+        val hidden = if (storedHidden.isNullOrBlank()) {
+            emptySet()
+        } else {
+            storedHidden.split(',').mapNotNull(MoreAction::fromName).toSet()
+        }
+        val visible = MoreAction.entries.toSet() - hidden
+        return MoreActionsConfig(order = order, visible = visible).sanitized()
+    }
+
     private fun readQuickButtons(prefs: Preferences): QuickButtonConfig {
         val defaults = QuickButtonConfig.Default
         return QuickButtonConfig(
@@ -320,6 +388,9 @@ class SettingsRepository(private val context: Context) {
         private val KEY_LANGUAGE = stringPreferencesKey("language")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val KEY_SORT_MODE = stringPreferencesKey("sort_mode")
+        private val KEY_SORT_DESCENDING = booleanPreferencesKey("sort_descending")
+        private val KEY_MORE_ACTIONS_ORDER = stringPreferencesKey("more_actions_order")
+        private val KEY_MORE_ACTIONS_HIDDEN = stringPreferencesKey("more_actions_hidden")
         private val KEY_DISABLED_NOTICE = booleanPreferencesKey("disabled_notice_shown")
         private val KEY_QUICK_ENABLED = booleanPreferencesKey("quick_buttons_enabled")
         private val KEY_QUICK_LEFT = stringPreferencesKey("quick_button_left")

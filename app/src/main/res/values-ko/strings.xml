@@ -291,7 +291,6 @@
     <string name="songinfo_bit_depth">비트 깊이</string>
     <string name="songinfo_size">크기</string>
     <string name="songinfo_format">형식</string>
-    <string name="date_pattern">%1$d년 %2$d월 %3$d일</string>
     <string name="permissions_title">권한 요청 및 사용 상황</string>
     <string name="permission_go_settings">시스템 설정으로 이동</string>
     <string name="permission_required"> (필수)</string>
@@ -339,4 +338,18 @@
     <string name="reverse_off">거꾸로 재생 꺼짐</string>
     <string name="reverse_preparing">거꾸로 재생을 준비하는 중…</string>
     <string name="reverse_failed">이 곡은 거꾸로 재생할 수 없습니다(지원되지 않는 코덱)</string>
+    <string name="sort_by_file_size">파일 크기</string>
+    <string name="sort_by_duration">재생 시간</string>
+    <string name="sort_by_play_count">재생 횟수</string>
+    <string name="sort_ascending">오름차순</string>
+    <string name="sort_descending">내림차순</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">발매일</string>
+    <string name="more_actions_order_title">기타 작업 순서</string>
+    <string name="more_actions_order_hint">오른쪽 메뉴 아이콘을 길게 눌러 순서를 바꿀 수 있습니다. 아래로 끌면 숨겨집니다 ↓</string>
+    <string name="more_actions_order_all_shown">모든 항목이 표시 중입니다</string>
+    <string name="more_actions_order_keep_one">최소 한 항목은 남겨야 합니다. 모두 숨기면 메뉴가 비어 버립니다</string>
+    <string name="more_actions_order_footer">역재생 시의 A-B 반복과 내 목록의 "이 목록에서 제거"는 재생 상태에 따라 자동으로 나타납니다.</string>
+    <string name="artist_short">아티스트</string>
+    <string name="album_short">앨범</string>
 </resources>

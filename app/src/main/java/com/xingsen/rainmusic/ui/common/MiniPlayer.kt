@@ -34,7 +34,7 @@ import dev.chrisbanes.haze.HazeState
 import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
- * 迷你播放器：详情页底部显示（封面 / 曲名 / 艺术家 / 播放键 / 队列键）。
+ * 迷你播放器：详情页底部显示（封面 / 曲名 / 艺术家 / 播放键 / 下一曲）。
  *
  * 与底部导航同在 BottomCenter，同样用 [FloatingSurface] 做毛玻璃，
  * 让"列表内容在播放条背后滚动"的观感在两个位置保持一致。
@@ -102,10 +102,13 @@ fun MiniPlayer(
                     modifier = Modifier.size(Size.iconNormal)
                 )
             }
-            IconButton(onClick = { }) {
+            // 暂停键右边放「下一曲」而不是「队列」：详情页底部的迷你条是一条快捷入口，
+            // 用户在这里最常做的是"这首不想听，换一首"，而队列页在播放页里已经有一份，
+            // 原来那个图标点了也没有任何反应（onClick 是空的）。
+            IconButton(onClick = { controller.next() }) {
                 Icon(
-                    imageVector = AppIcons.queue,
-                    contentDescription = stringResource(R.string.action_play_queue),
+                    imageVector = AppIcons.next,
+                    contentDescription = stringResource(R.string.action_next),
                     modifier = Modifier.size(Size.iconNormal)
                 )
             }

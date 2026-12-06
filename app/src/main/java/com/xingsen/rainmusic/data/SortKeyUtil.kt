@@ -3,50 +3,49 @@ package com.xingsen.rainmusic.data
 import com.github.promeg.pinyinhelper.Pinyin
 
 /**
- * 排序键与字母索引（用户确认：标题升序 + 中文拼音 A-Z 索引）。
+ * 排序键与字母索引。
  *
- * - 中文逐字转拼音，多音字取 TinyPinyin 默认首个读音；
- * - 英文/数字按原字符处理；
- * - 非 A-Z 开头（含空标题、符号、纯中文无法转写）统一归入 "#" 组；
- * - sortKey 与 initial 同时用于列表排序和右侧字母索引跳转。
+ * 2026-12-06 起用户把列表分成**两段**（原来是中文 → 其它语言 → `#` 三段）：
  *
- * 2026-12-06 起列表改成**三段**：中文 → 其它语言 → `#`（见 [tierOf]）。
+ * - 中文与拉丁字母**混在同一段 A-Z 里**：中文转拼音后与英文直接比较（"爱"→AI 落在
+ *   Adele 附近），这才是"中文英文混合的 A-Z"；
+ * - 其它所有语言（日文假名、韩文、西里尔文…）连同数字、符号、空标题一律归 `#`，排在最后。
+ *
+ * `#` 段内部按原名小写排（假名有自己的码点序），不能用 sortKey——那串是占位符 `#`，
+ * 比出来就是"先按标题字数排"。
+ *
+ * 降序时只有**段内名称**反向，段顺序不动：`#` 段永远在最后。否则 `sortedWith(reversed())`
+ * 会把日韩歌曲顶到最前面，索引条变成"# 在第一个"，与 Z→A 的直觉冲突。
  */
 object SortKeyUtil {
 
-    /**
-     * 名称的「文字段」——决定它在列表里的先后。
-     *
-     * 只看**首字符**：整串逐字判断会让"「3」的钢琴曲"这种先出现符号的标题
-     * 掉进 `#`，而它实际是中文名。首字符判定与用户"中文在最前"的直觉一致。
-     */
+    /** 名称的「文字段」——决定它在列表里的先后 */
     enum class Tier {
-        /** 中文（含汉字）：按拼音排 */
-        CHINESE,
+        /** 中文（按拼音）与拉丁字母（按原字母），混排成一段 A-Z */
+        ALPHABETIC,
 
-        /** 拉丁字母：按原字母排 */
-        LATIN,
-
-        /** 日韩文字、数字、符号、空标题：全部归 `#`，排在最后 */
+        /** 其它语言、数字、符号、空标题：全部归 `#`，排在最后 */
         OTHER
     }
 
     /**
      * 判断一个名称属于哪一段。
      *
-     * [Pinyin.isChinese] 是码点区间判断、不触发转写，所以可以在比较器里逐次调用——
-     * 600 首的列表排序也就几千次比较。
+     * 只看**首字符**：整串逐字判断会让"「3」的钢琴曲"这种先出现符号的标题掉进 `#`，
+     * 而它实际是中文名。首字符判定与用户"中文在最前"的直觉一致。
+     *
+     * [Pinyin.isChinese] 是码点区间判断、不触发转写，所以可以在比较器里逐次调用。
      */
     fun tierOf(name: String): Tier {
         val first = name.trim().firstOrNull() ?: return Tier.OTHER
         return when {
-            Pinyin.isChinese(first) -> Tier.CHINESE
-            first.isAsciiLetter() -> Tier.LATIN
+            Pinyin.isChinese(first) -> Tier.ALPHABETIC
+            first.isAsciiLetter() -> Tier.ALPHABETIC
             else -> Tier.OTHER
         }
     }
 
-    /** 生成用于排序的大写键（不含分隔符） */
+    /** 生成用于排序的大写键（不含分隔符）：中文转拼音、拉丁原样、其它占位 `#` */
     fun sortKey(title: String): String {
         val normalized = title.trim()
         if (normalized.isEmpty()) return ""
@@ -75,62 +74,45 @@ object SortKeyUtil {
         return if (first in 'A'..'Z') first.toString() else "#"
     }
 
-    /**
-     * 三段排序的第二个比较键。
-     *
-     * 中文块用拼音键、英文块用原字母键，都能得到正确的字典序；
-     * 但 `#` 段的 sortKey 是一串占位符 `#`——"ヒル"是 `##`、"はるめく"是 `####`，
-     * 直接比就变成"先按标题字数排"，看着像没排。这一段改用原名小写比较。
-     */
+    /** 段内比较键：A-Z 段用拼音/字母键，`#` 段用原名小写 */
     fun secondaryKey(name: String): String =
         if (tierOf(name) == Tier.OTHER) name.trim().lowercase() else sortKey(name).lowercase()
 
     /**
-     * 初始索引顺序：A-Z 在前，`#` 在最后。
+     * 索引条的字母序列：升序 A-Z + `#`，降序 Z-A + `#`。
      *
-     * 原来是 `#` 置顶，与三段排序（中文 → 其它语言 → `#`）的列表顺序相反：
-     * 索引条第一格按下去却落在整页最末，方向是反的。两处必须同序。
+     * `#` 恒在最后——它对应列表最末的那一段，两处必须同序。
      */
-    fun orderedInitials(): List<String> = ('A'..'Z').map { it.toString() } + "#"
+    fun orderedInitials(descending: Boolean = false): List<String> {
+        val letters = if (descending) ('Z' downTo 'A') else ('A'..'Z')
+        return letters.map { it.toString() } + "#"
+    }
 
     /**
-     * 三段列表里，"点字母 [letter] 应该滚到第几行"。
+     * 按名称排序的统一比较器：中文与英文混排 A-Z，其它语言收在末尾的 `#` 段。
      *
-     * 同一个字母会出现两次（中文块的 A、英文块的 A），所以不能简单地取首个匹配：
-     * 还没越过英文块起点就跳中文块，已经越过了就跳英文块；
-     * 两段都没有这个字母时退到 `#` 段（日韩/数字/符号的 initial 恒为 `#`，
-     * 只看前两段的话点 `#` 会一个候选都找不到、高亮了却原地不动）。
-     *
-     * @param current 当前首行下标，用来判断"现在在哪一段"
-     * @return 目标行下标，找不到返回 -1
+     * 段顺序**恒为升序**（ALPHABETIC 在前、OTHER 在后），`descending` 只让段内名称反向。
+     * 各页面（歌单 / 专辑 / 艺术家 / 流派）共用它，保证同一套口径。
      */
-    fun <T> tieredTargetIndex(
-        items: List<T>,
-        letter: String,
-        current: Int,
-        initialOf: (T) -> String,
-        nameOf: (T) -> String
-    ): Int {
-        var chinese = -1
-        var latin = -1
-        var other = -1
-        for (i in items.indices) {
-            val item = items[i]
-            if (initialOf(item) != letter) continue
-            when (tierOf(nameOf(item))) {
-                Tier.CHINESE -> if (chinese < 0) chinese = i
-                Tier.LATIN -> if (latin < 0) latin = i
-                Tier.OTHER -> if (other < 0) other = i
-            }
-            // 三段各自的首项都找到了就没必要继续扫
-            if (letter != "#" && chinese >= 0 && latin >= 0) break
-        }
-        return when {
-            chinese >= 0 && (latin < 0 || current < latin) -> chinese
-            latin >= 0 -> latin
-            else -> other
+    fun <T> byName(descending: Boolean = false, nameOf: (T) -> String): Comparator<T> {
+        val tier = compareBy<T> { tierOf(nameOf(it)).ordinal }
+        return if (descending) {
+            tier.thenByDescending { secondaryKey(nameOf(it)) }
+                .thenByDescending { nameOf(it).lowercase() }
+        } else {
+            tier.thenBy { secondaryKey(nameOf(it)) }
+                .thenBy { nameOf(it).lowercase() }
         }
     }
+
+    /**
+     * 点字母 [letter] 应该滚到第几行；找不到返回 -1。
+     *
+     * 两段之后同一个字母最多出现一次（中文与英文已在同一段里混排），
+     * 所以取首个匹配即可——降序也一样，列表本身已经是反序的。
+     */
+    fun <T> targetIndex(items: List<T>, letter: String, initialOf: (T) -> String): Int =
+        items.indexOfFirst { initialOf(it) == letter }
 
     private fun Char.isAsciiLetter(): Boolean = this in 'A'..'Z' || this in 'a'..'z'
     private fun Char.isAsciiLetterOrDigit(): Boolean = isAsciiLetter() || this in '0'..'9'
