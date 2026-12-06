@@ -55,6 +55,7 @@ import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.ui.theme.WarningText
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 private val GrantedColor = ConfirmText
 // 原 #E07C24 对白底仅 2.6:1，小字号几乎看不清；改用更深的琥珀色
@@ -106,7 +107,7 @@ fun PermissionsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = Space.gutter, vertical = 5.dp),
                     shape = RoundedCornerShape(Radius.card),
-                    shadow = 2.dp
+                    shadow = Elevation.card
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         rows.forEachIndexed { index, row ->
@@ -259,7 +260,7 @@ fun SettingsTopBar(
             FloatingSurface(
                 modifier = Modifier.size(Size.backButton),
                 shape = CircleShape,
-                shadow = 4.dp
+                shadow = Elevation.card
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(

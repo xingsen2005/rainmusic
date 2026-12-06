@@ -40,6 +40,7 @@ import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
  * 关于页。
@@ -74,7 +75,7 @@ fun AboutScreen(
                 FloatingSurface(
                     modifier = Modifier.size(76.dp),
                     shape = RoundedCornerShape(20.dp),
-                    shadow = 8.dp
+                    shadow = Elevation.card
                 ) {
                     Box(
                         modifier = Modifier
@@ -116,7 +117,7 @@ fun AboutScreen(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     InfoRow(label = stringResource(R.string.about_developer), value = BuildConfig.DEVELOPER)

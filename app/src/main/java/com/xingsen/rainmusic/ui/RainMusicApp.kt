@@ -36,6 +36,7 @@ import com.xingsen.rainmusic.data.FavoritesRepository
 import com.xingsen.rainmusic.data.HiddenSongsRepository
 import com.xingsen.rainmusic.data.NavTab
 import com.xingsen.rainmusic.data.PlayStatsRepository
+import com.xingsen.rainmusic.data.Playlist
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.data.ShortcutPublisher
@@ -78,6 +79,8 @@ import com.xingsen.rainmusic.ui.theme.RainMusicTheme
 import com.xingsen.rainmusic.ui.theme.resolveDark
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
 import kotlinx.coroutines.launch
+import com.xingsen.rainmusic.data.PlaybackMemoryRepository
+import kotlinx.coroutines.flow.first
 
 /**
  * 应用根 Composable：主 Tab 导航 + 详情页回退栈 + 全局弹窗。
@@ -109,6 +112,39 @@ fun RainMusicApp(
     // permissionTick > 0 说明音频权限刚拿到，上一次扫描必然扫空，必须强制重扫；
     // 首次组合（tick = 0）走的是普通扫描，冷启动不会多扫一遍全库
     LaunchedEffect(permissionTick) { library.loadLibrary(force = permissionTick > 0L) }
+
+    /**
+     * 冷启动把播放页填上内容。
+     *
+     * 之前这里是空白：冷启动后播放器队列为空，播放页只能写「暂无播放歌曲」——但用户
+     * 上次明明听到一半，退出去再进来就"什么都没了"，看起来像丢了数据。
+     *
+     * 三段取值，优先级从高到低：
+     * 1. **上次播放的歌曲**（`playback_memory` 里的 id）——找到就恢复它和播放位置；
+     * 2. **列表第一首**（首次运行）——没有历史时至少给一个能立刻按播放的对象；
+     * 3. **空**（库里没有歌）——队列留空，播放页显示空态。
+     *
+     * 注意这里**只 prepare 不 play**：打开应用就自动出声是很容易惹人烦的行为
+     * （可能在开会、在地铁），恢复的是"上次听到哪儿"而不是"接着放"。
+     */
+    LaunchedEffect(Unit) {
+        // 等首次非空扫描结果；库是空的就一直等（挂着的协程不耗资源）
+        val scanned = library.songs.first { it.isNotEmpty() }
+        // 已经有队列（热启动 / 桌面快捷方式先播了歌）就不要覆盖
+        if (controller.queue.value.songs.isNotEmpty()) return@LaunchedEffect
+        val memory = PlaybackMemoryRepository(context)
+        val rememberedId = memory.lastSongId()
+        val rememberedIndex = scanned.indexOfFirst { it.id == rememberedId }
+        controller.restore(
+            songs = scanned,
+            startIndex = if (rememberedIndex >= 0) rememberedIndex else 0,
+            positionMs = if (rememberedIndex >= 0) memory.lastPositionMs() else 0L,
+            // 冷启动恢复的是全库队列，等价于"默认列表"——
+            // 不标上来源的话，默认列表页会认为队列与本列表无关，
+            // 正在播的那首连跳动条都不会动
+            listId = Playlist.DEFAULT_ID
+        )
+    }
 
     // 外观偏好（跟随系统 / 浅色 / 深色）与底栏配置都要最先读到：底栏可见项决定了
     // currentTab 的合法取值，晚读会让"当前 Tab 已被隐藏"的瞬间渲染出空页面
@@ -306,7 +342,64 @@ fun RainMusicApp(
                             controller = controller,
                             onSearchClick = { pushDetail(DetailScreen.Search) },
                             onSongMore = { moreSheetSong = it },
-                            onOpenMediaSource = { pushDetail(DetailScreen.SettingsMediaSource) }
+                            onOpenMediaSource = { pushDetail(DetailScreen.SettingsMediaSource) },
+                            sortMode = settingsState.listSortMode,
+                            onSortModeChange = { mode -> scope.launch { settings.setSortMode(mode) } },
+                            // 批量隐藏：逐首写 DataStore 后由仓库 rebuild() 统一把可见集收敛，
+                            // 这里不做本地摘除——两条路径同时改列表最容易出现"少了一首又跳回来"
+                            onHideSongs = { ids ->
+                                scope.launch {
+                                    // 批量单事务写：逐首 hide 会 N 次落盘 + N 轮列表重组
+                                    hidden.hideAll(ids)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.bulk_hidden, ids.size),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            onAddSongsToPlaylist = { playlist, ids ->
+                                scope.launch {
+                                    val added = ids.count { library.addToPlaylist(playlist.id, it) }
+                                    val message = if (added == ids.size) {
+                                        context.getString(
+                                            R.string.bulk_added_to_playlist, playlist.name, added
+                                        )
+                                    } else {
+                                        context.getString(
+                                            R.string.bulk_added_partial,
+                                            playlist.name, added, ids.size - added
+                                        )
+                                    }
+                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onCreatePlaylistAndAddSongs = { name, ids ->
+                                scope.launch {
+                                    val created = library.createPlaylist(name, select = false)
+                                    if (created == null) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.playlist_name_exists),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        val added = ids.count { library.addToPlaylist(created.id, it) }
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(
+                                                R.string.bulk_added_to_playlist, created.name, added
+                                            ),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            },
+                            // 列表点歌即进播放页：点了歌还要再点底栏才能听到，中间那一步没有信息量
+                            onOpenPlayer = {
+                                detailStack.clear()
+                                currentTab = NavTab.PLAYING
+                            }
                         )
 
                         NavTab.ALBUMS -> AlbumListScreen(
@@ -348,8 +441,11 @@ fun RainMusicApp(
 
                         NavTab.GENRES -> GenreListScreen(
                             library = library,
-                            onGenreClick = {
-                                pushDetail(DetailScreen.GenreDetail(it.id, it.name))
+                            controller = controller,
+                            onSongMore = { moreSheetSong = it },
+                            onOpenPlayer = {
+                                detailStack.clear()
+                                currentTab = NavTab.PLAYING
                             }
                         )
 
@@ -362,6 +458,10 @@ fun RainMusicApp(
                             onArtistClick = { pushDetail(DetailScreen.ArtistDetail(it.id)) },
                             onGenreClick = {
                                 pushDetail(DetailScreen.GenreDetail(it.id, it.name))
+                            },
+                            onOpenPlayer = {
+                                detailStack.clear()
+                                currentTab = NavTab.PLAYING
                             }
                         )
 
@@ -476,7 +576,11 @@ fun RainMusicApp(
                                     library = library,
                                     controller = controller,
                                     onBack = { popDetail() },
-                                    onSongMore = { moreSheetSong = it }
+                                    onSongMore = { moreSheetSong = it },
+                                    onOpenPlayer = {
+                                        detailStack.clear()
+                                        currentTab = NavTab.PLAYING
+                                    }
                                 )
                             }
                         }

@@ -1,24 +1,33 @@
 package com.xingsen.rainmusic.ui.player
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import android.widget.Toast
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,16 +46,23 @@ import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.data.Playlist
 import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
+import com.xingsen.rainmusic.playback.QueueState
 import com.xingsen.rainmusic.playback.SleepTimerController
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.songCoverUri
-import com.xingsen.rainmusic.ui.theme.DangerText
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.util.CoverImage
+import com.xingsen.rainmusic.util.TimeFormatter
 import com.xingsen.rainmusic.util.CoverKind
+import com.xingsen.rainmusic.ui.theme.Elevation
+import com.xingsen.rainmusic.ui.common.GlassSheet
+import com.xingsen.rainmusic.ui.common.GlassDialog
+
+/** 菜单项最小高度：比列表行（56dp）紧一档，十项菜单才不会撑成一屏半 */
+private val SheetItemMinHeight = 50.dp
 
 /**
  * 更多操作底部弹窗（原型：白色底 + 歌曲卡片 + 菜单卡片 + 圆形关闭按钮）。
@@ -82,24 +98,23 @@ fun MoreActionsSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showSongInfo by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
+    var showAbLoop by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
+    val queue by controller.queue.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     val currentPlaylist = playlists.firstOrNull { it.id == currentPlaylistId }
 
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        // 弹层底色用页面底色，让内部的白色卡片真正"浮"起来；
-        // 若同用白色，卡片只能靠 0.5dp 描边辨认，就是典型的卡中卡。
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+        sheetState = sheetState
     ) {
         // 新建列表的名称输入框：挂在最外层，弹窗本身是独立窗口，不会被 sheet 内容切换影响
         if (showCreateDialog) {
-            AlertDialog(
+            GlassDialog(
                 onDismissRequest = { showCreateDialog = false },
                 title = { Text(stringResource(R.string.playlist_new)) },
                 text = {
@@ -133,7 +148,7 @@ fun MoreActionsSheet(
         // 永久删除的二次确认：系统确认弹窗（Android 11+）说的是"允许此应用删除"，措辞偏技术，
         // 这里先用用户能读懂的话把后果讲清楚，再交给系统去要权限
         if (showDeleteConfirm) {
-            AlertDialog(
+            GlassDialog(
                 onDismissRequest = { showDeleteConfirm = false },
                 title = { Text(stringResource(R.string.delete_forever_title)) },
                 text = { Text(stringResource(R.string.delete_forever_message, song.title)) },
@@ -145,7 +160,12 @@ fun MoreActionsSheet(
                             onDismiss()
                         }
                     ) {
-                        Text(stringResource(R.string.action_delete), color = DangerText)
+                        Text(
+                            stringResource(R.string.action_delete),
+                            // 走 colorScheme.error 而不是硬编码 DangerText：
+                            // 后者是浅色专用值（#C23538），深色底上对比只有 3:1
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 },
                 dismissButton = {
@@ -159,12 +179,17 @@ fun MoreActionsSheet(
         if (showSongInfo) {
             SheetHeader(title = stringResource(R.string.sheet_song_info), onClose = onDismiss)
             SongInfoSheet(song = song)
-            return@ModalBottomSheet
+            return@GlassSheet
         }
         if (showSleepTimer) {
             SheetHeader(title = stringResource(R.string.sheet_sleep_timer), onClose = onDismiss)
             SleepTimerSheet(timer = timer, onDismiss = onDismiss)
-            return@ModalBottomSheet
+            return@GlassSheet
+        }
+        if (showAbLoop) {
+            SheetHeader(title = stringResource(R.string.ab_loop), onClose = { showAbLoop = false })
+            AbLoopSheet(controller = controller, queue = queue)
+            return@GlassSheet
         }
         if (showPlaylistPicker) {
             SheetHeader(title = stringResource(R.string.playlist_add_to), onClose = onDismiss)
@@ -179,7 +204,7 @@ fun MoreActionsSheet(
                     showCreateDialog = true
                 }
             )
-            return@ModalBottomSheet
+            return@GlassSheet
         }
 
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
@@ -191,7 +216,7 @@ fun MoreActionsSheet(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter, vertical = 6.dp),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Row(
                     modifier = Modifier.padding(10.dp),
@@ -234,7 +259,7 @@ fun MoreActionsSheet(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter, vertical = 4.dp),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     // 图标统一中性色：菜单里只有"破坏性操作"才配用红色，
@@ -259,10 +284,60 @@ fun MoreActionsSheet(
                     ActionItem(stringResource(R.string.action_play_next), AppIcons.playlistPlay, neutral) {
                         controller.playNext(song); onDismiss()
                     }
-                    ActionItem(stringResource(R.string.label_artist, song.displayArtist), AppIcons.artistsOn, neutral, onArtistClick)
-                    ActionItem(stringResource(R.string.label_album, song.displayAlbum), AppIcons.albumsOn, neutral, onAlbumClick)
+                    ActionItem(stringResource(R.string.label_artist, song.displayArtist), AppIcons.artistsOn, neutral, onClick = onArtistClick)
+                    ActionItem(stringResource(R.string.label_album, song.displayAlbum), AppIcons.albumsOn, neutral, onClick = onAlbumClick)
                     ActionItem(stringResource(R.string.sheet_song_info), AppIcons.info, neutral) { showSongInfo = true }
                     ActionItem(stringResource(R.string.sheet_sleep_timer), AppIcons.timer, neutral) { showSleepTimer = true }
+                    // A-B 循环：没在循环时进面板设两点；正在循环时这一项就是「停止」，
+                    // 用户不必再进面板点一次按钮。倒放期间整项都不出现——
+                    // A/B 是按原曲时间轴记的，镜像后同一位置指向相反的音频
+                    if (!queue.reversing) {
+                        val looping = queue.abLooping
+                        ActionItem(
+                            label = stringResource(
+                                if (looping) R.string.ab_loop_stop else R.string.ab_loop
+                            ),
+                            icon = AppIcons.abLoop,
+                            tint = if (looping) MaterialTheme.colorScheme.primary else neutral,
+                            labelColor = if (looping) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        ) {
+                            if (looping) {
+                                // 停止即彻底作废区间：留着两点却不再循环，
+                                // 进度条上会一直挂着看不懂的旗标
+                                controller.clearAb()
+                            } else {
+                                showAbLoop = true
+                            }
+                        }
+                    }
+                    ActionItem(
+                        label = stringResource(R.string.action_reverse),
+                        icon = AppIcons.reverse,
+                        tint = if (queue.reversing) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            neutral
+                        },
+                        labelColor = if (queue.reversing) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    ) {
+                        val wasReversing = queue.reversing
+                        controller.toggleReverse()
+                        // 开启时先把"要等几秒"讲清楚：解码整首歌是 1–3 秒的静默，
+                        // 不提示就像点了没反应
+                        Toast.makeText(
+                            context,
+                            if (wasReversing) R.string.reverse_off else R.string.reverse_preparing,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                     ActionItem(stringResource(R.string.action_share), AppIcons.share, neutral) {
                         onShare()
                         onDismiss()
@@ -282,7 +357,8 @@ fun MoreActionsSheet(
                     ActionItem(
                         label = stringResource(R.string.action_delete_forever),
                         icon = AppIcons.deleteForever,
-                        tint = DangerText
+                        tint = MaterialTheme.colorScheme.error,
+                        labelColor = MaterialTheme.colorScheme.error
                     ) { showDeleteConfirm = true }
                 }
             }
@@ -308,15 +384,129 @@ private fun PlaylistPicker(
                 .fillMaxWidth()
                 .padding(horizontal = Space.gutter, vertical = 4.dp),
             shape = RoundedCornerShape(Radius.card),
-            shadow = 2.dp
+            shadow = Elevation.card
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 playlists.forEach { playlist ->
                     ActionItem(playlist.name, AppIcons.playlistPlay, neutral) { onPick(playlist) }
                 }
-                ActionItem(stringResource(R.string.playlist_new), AppIcons.add, neutral, onCreate)
+                ActionItem(stringResource(R.string.playlist_new), AppIcons.add, neutral, onClick = onCreate)
             }
         }
+    }
+}
+
+/**
+ * A-B 循环面板：把 A、B 两点定在"当前播放位置"，然后循环这一段。
+ *
+ * 为什么不做成在进度条上拖两个标记：弹层和播放页是两个界面，
+ * 用户在弹层里根本看不到进度条，拖拽没有落点。这里改成"听到哪就定在哪"，
+ * 想微调就播到目标位置再按一次——和 Sony/foobar 的做法一致，零学习成本。
+ * 播放页的进度条只负责**显示**这段区间（半透明覆盖 + A/B 标记）。
+ */
+@Composable
+private fun AbLoopSheet(controller: PlaybackController, queue: QueueState) {
+    val context = LocalContext.current
+    val position = queue.positionMs
+
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
+        FloatingSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Space.gutter, vertical = 4.dp),
+            shape = RoundedCornerShape(Radius.card),
+            shadow = Elevation.card
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.ab_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AbPointButton(
+                        label = stringResource(R.string.ab_point_a),
+                        value = queue.abA,
+                        modifier = Modifier.weight(1f)
+                    ) { controller.setAbStart() }
+                    AbPointButton(
+                        label = stringResource(R.string.ab_point_b),
+                        value = queue.abB,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (!controller.setAbEnd()) {
+                            Toast.makeText(context, R.string.ab_b_gap, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                if (queue.abLooping) {
+                    OutlinedButton(
+                        // 与菜单项里的「停止 A-B 循环」同一个语义：连两点一起作废
+                        onClick = { controller.clearAb() },
+                        modifier = Modifier.fillMaxWidth().height(Size.buttonHeight),
+                        shape = RoundedCornerShape(Radius.button)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ab_loop_stop),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                } else {
+                    val ready = queue.abA != null && queue.abB != null
+                    Button(
+                        onClick = {
+                            if (!controller.startAbLoop()) {
+                                Toast.makeText(context, R.string.ab_need_both, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        enabled = ready,
+                        modifier = Modifier.fillMaxWidth().height(Size.buttonHeight),
+                        shape = RoundedCornerShape(Radius.button)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ab_start),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+
+                Text(
+                    // 当前时间放在按钮下方：定 A/B 时要盯着它，放最上面反而离按钮最远
+                    text = TimeFormatter.duration(position),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+/** A / B 点按钮：未设置显示标签，设置后标签后面跟时间，按钮本身就带状态 */
+@Composable
+private fun AbPointButton(label: String, value: Long?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(Size.buttonHeight),
+        shape = RoundedCornerShape(Radius.button),
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        Text(
+            text = if (value == null) {
+                label
+            } else {
+                "$label  ${TimeFormatter.duration(value)}"
+            },
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1
+        )
     }
 }
 
@@ -352,13 +542,21 @@ private fun SheetHeader(title: String, onClose: () -> Unit) {    Row(
 }
 
 @Composable
-private fun ActionItem(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
+private fun ActionItem(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    labelColor: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = Size.rowMinHeight)
+            // 行距从 56dp / 竖内边距 8dp 收到 50dp / 5dp：
+            // 十项菜单在一屏里堆下来时，8dp + 56dp 会让相邻项看起来是两簇
+            .heightIn(min = SheetItemMinHeight)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -371,7 +569,7 @@ private fun ActionItem(label: String, icon: ImageVector, tint: Color, onClick: (
             text = label,
             modifier = Modifier.padding(start = 14.dp),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

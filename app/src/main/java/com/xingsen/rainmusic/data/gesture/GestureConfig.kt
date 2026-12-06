@@ -71,10 +71,15 @@ enum class GestureId(
     companion object {
         fun fromKey(key: String): GestureId? = entries.firstOrNull { it.storageKey == key }
 
-        /** 原型「手势控制」页的默认绑定 */
+        /**
+         * 原型「手势控制」页的默认绑定。
+         *
+         * 上滑 = 下一曲、下滑 = 上一曲：与列表的"内容向上滑 → 往后翻"同向，
+         * 也与大多数播放器的封面切换方向一致（往上甩是"换下一张"）。
+         */
         fun defaults(): Map<GestureId, GestureAction> = mapOf(
-            SWIPE_UP to GestureAction.PREVIOUS,
-            SWIPE_DOWN to GestureAction.NEXT,
+            SWIPE_UP to GestureAction.NEXT,
+            SWIPE_DOWN to GestureAction.PREVIOUS,
             SWIPE_LEFT to GestureAction.NONE,
             SWIPE_RIGHT to GestureAction.NONE,
             TAP_COVER to GestureAction.SHOW_LYRICS,

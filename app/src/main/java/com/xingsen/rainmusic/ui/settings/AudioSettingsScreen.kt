@@ -41,6 +41,8 @@ import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
+import com.xingsen.rainmusic.ui.theme.Elevation
+import com.xingsen.rainmusic.ui.common.GlassSheet
 
 /**
  * 音频设置（原型：单张卡片 6 个条目）。
@@ -171,11 +173,9 @@ private fun AudioPickerSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+        sheetState = sheetState
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
             Column(
@@ -198,7 +198,7 @@ private fun AudioPickerSheet(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     options.forEachIndexed { index, (label, selected) ->

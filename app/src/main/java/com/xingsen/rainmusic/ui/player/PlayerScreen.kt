@@ -1,8 +1,11 @@
 package com.xingsen.rainmusic.ui.player
 
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -47,10 +51,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.data.FavoritesRepository
@@ -68,7 +79,9 @@ import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.playback.QueueState
 import com.xingsen.rainmusic.playback.SleepTimerController
 import com.xingsen.rainmusic.ui.AppIcons
+import com.xingsen.rainmusic.ui.common.pressScale
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.RnSliderTrack
 import com.xingsen.rainmusic.ui.common.songCoverUri
 import com.xingsen.rainmusic.ui.gesture.LocalGestureBindings
 import com.xingsen.rainmusic.ui.gesture.runGestureAction
@@ -89,6 +102,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size as GeometrySize
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import com.xingsen.rainmusic.ui.theme.Motion
+import com.xingsen.rainmusic.ui.theme.LocalReduceMotion
 
 /**
  * 播放页：封面/歌词切换、红心、进度、控制、更多操作。
@@ -134,6 +156,23 @@ fun PlayerScreen(
     var seekFraction by remember { mutableFloatStateOf(-1f) }
     var fastSkipJob by remember { mutableStateOf<Job?>(null) }
 
+    /**
+     * 页面进入进度 0→1。
+     *
+     * 播放页是被 tab 切换进来的，没有"从迷你条展开"的共享元素过渡——导航结构是
+     * 五个 tab 平铺（`detailStack` 之外没有压栈），做跨 tab 共享元素会把底栏高亮、
+     * 详情栈的进出一起卷进同一段 transition，任何一处状态不同步就会闪。
+     * 折中做法：在页面内部做一次"封面从 0.92 浮起 + 控制区从下方 12dp 上滑"，
+     * 打开播放页仍然有明确的过渡感，代价是没有封面位置连续变化。
+     */
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val enter by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = Motion.emphasized(),
+        label = "playerEnter"
+    )
+
     LaunchedEffect(song?.id) {
         lyrics = song?.let { lyricsRepo.load(it) } ?: emptyList()
         isFavorite = song?.let { favorites.isFavorite(it.id) } ?: false
@@ -150,7 +189,10 @@ fun PlayerScreen(
             action = bindings[id] ?: GestureAction.NONE,
             controller = controller,
             direction = direction,
-            onShowLyrics = { showLyrics = !showLyrics },
+            onShowLyrics = {
+                // 没有歌就没有歌词，切进空歌词页只会让人以为加载失败
+                if (song != null) showLyrics = !showLyrics
+            },
             onMuted = { muted ->
                 Toast.makeText(
                     context,
@@ -220,22 +262,20 @@ fun PlayerScreen(
         }
     }
 
+    // 空队列时**不换一套布局**，而是把同一套布局喂占位内容：
+    // 曲名「暂无歌曲」、封面用单曲占位图、艺术家「艺术家」。
+    // 理由：空态另做一套居中提示时，页面会从"有封面"突然塌成一行灰字，
+    // 冷启动那一下的落差比"封面位置空着"更明显。
+    val placeholderTitle = stringResource(R.string.no_playing_song)
+    val placeholderArtist = stringResource(R.string.no_artist_name)
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(bottom = LocalBottomInset.current)
+            // 控制区原来贴着底栏胶囊，手指按主播放键时手掌压到系统手势条。
+            // 16dp 是量出来的折中：再往上封面区就开始被压缩，再往下又贴回去了
+            .padding(bottom = LocalBottomInset.current + 16.dp)
     ) {
-        if (song == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(R.string.no_playing_song),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            return@Column
-        }
-
         // ── 主区：封面 / 歌词 + 曲名 ──────────────────────────────────────
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             // 预留给曲名区块的高度（accent 36 + 2 + bodyLarge 26 + 呼吸）
@@ -276,12 +316,38 @@ fun PlayerScreen(
                     Spacer(Modifier.height(16.dp))
                 } else {
                     CoverImage(
-                        uri = songCoverUri(song),
+                        // song 为 null 时 CoverImage 走 placeholder_song（单曲占位图），
+                        // 与"未匹配图片的单曲"这个语义一致
+                        uri = song?.let { songCoverUri(it) },
                         kind = CoverKind.SONG,
                         contentDescription = stringResource(R.string.action_album_art),
                         modifier = Modifier
                             .size(coverSide)
+                            .graphicsLayer {
+                                // 0.92 → 1：只做很小的缩放，大封面做大幅缩放会像"怼到脸上"
+                                val s = 0.92f + 0.08f * enter
+                                scaleX = s
+                                scaleY = s
+                                alpha = enter
+                            }
                             .clip(RoundedCornerShape(Radius.card))
+                            // 占位图本身是纯白底：浅色模式的页面底是 #F1F3F5，
+                            // 两者只差 6% 亮度，封面边界读不出来，看起来像页面上挖了个洞。
+                            // 只在没有封面时补一道极细描边，真封面不加（会显得脏）。
+                            // 颜色用「黑 @10%」而不是 `onSurface`：描边是**占位图自身**
+                            // 的属性，不跟主题走。用 onSurface 时深色下是近白色，
+                            // 画在纯白占位图上等于隐形（实测像素验证）。
+                            .then(
+                                if (song == null) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = Color.Black.copy(alpha = 0.10f),
+                                        shape = RoundedCornerShape(Radius.card)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .clickable { perform(GestureId.TAP_COVER) }
                     )
                     Spacer(Modifier.height(28.dp))
@@ -295,31 +361,37 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = song.title,
+                        MarqueeText(
+                            text = song?.title ?: placeholderTitle,
                             style = AppType.accent,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            // 占位标题压一档颜色：同字号但不再抢视觉重心，避免
+                            // 「暂无歌曲」看起来像一首真歌的名字
+                            color = if (song == null) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
                         )
-                        Text(
-                            text = song.displayArtist,
+                        MarqueeText(
+                            text = song?.displayArtist ?: placeholderArtist,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(onClick = {
-                        isFavorite = !isFavorite
-                        scope.launch { favorites.toggle(song.id) }
-                    }) {
-                        Icon(
-                            imageVector = if (isFavorite) AppIcons.favorite else AppIcons.favoriteOutline,
-                            contentDescription = stringResource(R.string.action_favorite),
-                            tint = if (isFavorite) Danger else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(Size.iconNormal)
-                        )
+                    // 没有歌就没有可收藏的对象，红心整个隐去而不是禁用——
+                    // 禁用态的红心会让人以为"这首歌被取消了收藏"
+                    if (song != null) {
+                        IconButton(onClick = {
+                            isFavorite = !isFavorite
+                            scope.launch { favorites.toggle(song.id) }
+                        }) {
+                            Icon(
+                                imageVector = if (isFavorite) AppIcons.favorite else AppIcons.favoriteOutline,
+                                contentDescription = stringResource(R.string.action_favorite),
+                                tint = if (isFavorite) Danger else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(Size.iconNormal)
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -327,21 +399,34 @@ fun PlayerScreen(
         }
 
         // ── 进度 ─────────────────────────────────────────────────────────
-        if (queue.durationMs > 0) {
+        // 显隐只按"当前有没有歌"判断，**不能按 durationMs > 0**：
+        // 切上/下一首的瞬间 Media3 会先回到 C.TIME_UNSET（duration = 0），
+        // 用 duration 作条件会让整块进度条被摘掉再插回来，表现就是"闪一下"。
+        // 时长未知时按 0 显示，高度不变，视觉上只是推子在起点。
+        if (song != null) {
+            val duration = queue.durationMs.coerceAtLeast(0L)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutterWide)
             ) {
-                val fraction = queue.positionMs.toFloat() / queue.durationMs
+                val fraction = if (duration > 0) {
+                    queue.positionMs.toFloat() / duration
+                } else {
+                    0f
+                }
                 SeekBar(
                     fraction = if (seekFraction >= 0f) seekFraction else fraction.coerceIn(0f, 1f),
-                    durationMs = queue.durationMs,
+                    durationMs = duration,
+                    abA = queue.abA,
+                    abB = queue.abB,
                     // 只有长按进度条绑定了「毫秒级调整」时才启用精细拖动
                     fineSeekEnabled = bindings[GestureId.LONG_PRESS_PROGRESS] == GestureAction.FINE_SEEK,
                     onSeek = { seekFraction = it },
                     onSeekFinished = {
-                        controller.seekTo((seekFraction * queue.durationMs).roundToLong())
+                        if (duration > 0) {
+                            controller.seekTo((seekFraction * duration).roundToLong())
+                        }
                         seekFraction = -1f
                     }
                 )
@@ -357,14 +442,16 @@ fun PlayerScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = TimeFormatter.duration(queue.durationMs),
+                        text = TimeFormatter.duration(duration),
                         style = timeStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         } else {
-            Spacer(Modifier.height(32.dp))
+            // 空态补同等高度：不补的话进度条整块消失，控制区会往上跳 48+24dp，
+            // 与"歌已换成占位"这个稳定状态不符
+            Spacer(Modifier.height(72.dp))
         }
 
         Spacer(Modifier.height(4.dp))
@@ -373,6 +460,12 @@ fun PlayerScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // 从下方 12dp 上滑 + 淡入：和封面的缩放错开一点，看起来是"封面先浮起、
+                // 控制随后就位"，而不是整页一起淡入
+                .graphicsLayer {
+                    translationY = 12.dp.toPx() * (1f - enter)
+                    alpha = enter
+                }
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
@@ -517,6 +610,8 @@ private fun LongPressControlButton(
     Box(
         modifier = Modifier
             .size(48.dp)
+            // 48dp 的格子取 0.94：0.98 在这个尺寸上几乎读不出来
+            .pressScale(pressedScale = 0.94f)
             .clip(CircleShape)
             .combinedClickable(
                 interactionSource = interaction,
@@ -544,6 +639,8 @@ private fun BigPlayButton(
     Box(
         modifier = Modifier
             .size(Size.playButton)
+            // 主播放键是全页最重要的动作，缩放最明显；长按连播期间保持按下态，符合"还在按"的直觉
+            .pressScale(pressedScale = 0.92f)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
             .combinedClickable(
@@ -559,6 +656,58 @@ private fun BigPlayButton(
             contentDescription = stringResource(if (isPlaying) R.string.action_pause else R.string.action_play),
             tint = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.size(32.dp)
+        )
+    }
+}
+
+/**
+ * 单行文本，放不下时横向跑马灯。
+ *
+ * 判据用 `onTextLayout` 的 `hasVisualOverflow`（Compose 自己算好的"是否被截断"），
+ * 不自己量宽度：`basicMarquee` 在文本**本身放得下**时也会先停 `initialDelayMillis`
+ * 再"尝试"滚动，短标题上会看到一次不该有的抖动。
+ *
+ * 两段式（先 Ellipsis、溢出才换 marquee）不会闪：两者的起始位置都在左端同一点，
+ * 第二帧开始滚，肉眼接得上。
+ *
+ * 停顿 1.5s 起滚：标题一进页面就动会让人以为页面在加载。
+ * **单向循环**（跑完从右侧接回来）而不是来回滚：foundation 1.8 的 `basicMarquee`
+ * 没有 `repeatMode` 参数（1.9 才加），来回滚只能自己写动画，收益不值。
+ * 减动效时不滚，退回省略号。
+ */
+@Composable
+private fun MarqueeText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val reduceMotion = LocalReduceMotion.current
+    var overflows by remember(text) { mutableStateOf(false) }
+
+    if (overflows && !reduceMotion) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            modifier = modifier
+                .fillMaxWidth()
+                .basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    initialDelayMillis = 1500
+                )
+        )
+    } else {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { overflows = it.hasVisualOverflow },
+            modifier = modifier.fillMaxWidth()
         )
     }
 }
@@ -608,19 +757,18 @@ private fun Modifier.playerSwipeGestures(
 }
 
 /**
- * 进度条：4dp 轨道 + 蓝色活动段 + 滑块。
+ * 播放进度条：轨道视觉走 [RnSliderTrack]，手势自己管。
  *
- * 三种操作并存：
- * - 点按：跳到该位置；
- * - 横向拖动：绝对定位拖动；
- * - 长按后拖动：**相对**微调，50ms/像素密度（即 1dp ≈ 50ms），用于精确对拍。
- *   长按检测用 `detectDragGesturesAfterLongPress`，与上面的拖动检测器互不抢事件：
- *   手指先移动就被普通拖动接管，先按住不动才进入精细模式。
+ * 保留三个手势入口的原因：点按定位、横向拖动、**长按精细拖动**（1dp = 50ms）。
+ * 精细拖动是手势绑定的产物，用通用 Slider 会被它自己的拖动实现吃掉。
+ * 拖动时在推子上方给一个时间气泡——原来只有底部 12sp 小字，拖到一半根本看不清落点。
  */
 @Composable
 private fun SeekBar(
     fraction: Float,
     durationMs: Long,
+    abA: Long?,
+    abB: Long?,
     fineSeekEnabled: Boolean,
     onSeek: (Float) -> Unit,
     onSeekFinished: () -> Unit,
@@ -630,15 +778,22 @@ private fun SeekBar(
     var dragging by remember { mutableStateOf(false) }
     val clamped = fraction.coerceIn(0f, 1f)
     val latestFraction by rememberUpdatedState(clamped)
+    val density = LocalDensity.current
+    val thumbPx = with(density) { Size.seekThumbActive.toPx() }
 
-    Box(
+    fun fractionAt(x: Float): Float {
+        val usable = (widthPx - thumbPx).coerceAtLeast(1f)
+        return ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
+    }
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(Size.seekTouchHeight)
             .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
-                    onSeek((offset.x / widthPx).coerceIn(0f, 1f))
+                    onSeek(fractionAt(offset.x))
                     onSeekFinished()
                 }
             }
@@ -648,7 +803,7 @@ private fun SeekBar(
                     onDragEnd = { dragging = false; onSeekFinished() },
                     onDragCancel = { dragging = false },
                     onHorizontalDrag = { change, _ ->
-                        onSeek((change.position.x / widthPx).coerceIn(0f, 1f))
+                        onSeek(fractionAt(change.position.x))
                     }
                 )
             }
@@ -669,42 +824,139 @@ private fun SeekBar(
                     onDragCancel = { dragging = false },
                     onDrag = { _, amount ->
                         accumulated += amount.x
-                        val deltaMs = (accumulated / density) * FINE_SEEK_MS_PER_DP
+                        // density 是 Density 对象，取像素密度标量才能把 px 折成 dp
+                        val deltaMs = (accumulated / density.density) * FINE_SEEK_MS_PER_DP
                         onSeek((base + deltaMs / durationMs).coerceIn(0f, 1f))
                     }
                 )
             },
         contentAlignment = Alignment.CenterStart
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(Size.seekTrack)
-                .clip(RoundedCornerShape(Size.seekTrack / 2))
-                .background(TrackBg)
+        RnSliderTrack(
+            fraction = clamped,
+            dragging = dragging,
+            modifier = Modifier.fillMaxWidth()
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(clamped)
-                .height(Size.seekTrack)
-                .clip(RoundedCornerShape(Size.seekTrack / 2))
-                .background(MaterialTheme.colorScheme.primary)
-        )
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().height(28.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            val thumb = if (dragging) Size.seekThumbActive else Size.seekThumb
+
+        // A-B 区间：半透明覆盖 + 两个向下标记。画在轨道之上、气泡之下——
+        // 气泡是拖动时的临时提示，被区间色盖住会看不清落点。
+        if (abA != null && durationMs > 0L) {
+            AbLoopOverlay(
+                aFraction = (abA.toFloat() / durationMs).coerceIn(0f, 1f),
+                bFraction = abB?.let { (it.toFloat() / durationMs).coerceIn(0f, 1f) },
+                thumbPx = thumbPx,
+                modifier = Modifier.fillMaxWidth().height(Size.seekTouchHeight)
+            )
+        }
+
+        // 时间气泡：固定宽 76dp、夹在轨道内，避免贴边时被裁掉
+        // y 偏移按「气泡底边高于推子顶 6dp」反推：容器 48dp 居中放轨道，推子(拖动态 18dp)顶在 15dp 处，
+        // 气泡高约 24dp，故顶部要落到 -15dp 上下；-6dp 时气泡会盖住推子与轨道（真机已复现）
+        if (dragging) {
+            val bubbleWidth = 76.dp
+            val x = (maxWidth * clamped - bubbleWidth / 2).coerceIn(0.dp, maxWidth - bubbleWidth)
             Box(
                 modifier = Modifier
-                    .offset(x = maxWidth * clamped - thumb / 2)
-                    .size(thumb)
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.primary)
-            )
+                    .offset(x = x, y = (-16).dp)
+                    .width(bubbleWidth)
+                    .clip(RoundedCornerShape(Radius.small))
+                    .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.92f))
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = TimeFormatter.duration((clamped * durationMs).roundToLong()),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.inverseOnSurface
+                )
+            }
         }
     }
 }
 
 /** 精细拖动灵敏度：1dp 位移对应 50ms */
 private const val FINE_SEEK_MS_PER_DP = 50f
+
+/**
+ * A-B 循环区间在进度条上的表现：一段压暗的半透明覆盖 + 两个带字母的向下标记。
+ *
+ * 为什么用"压暗"而不是画一条彩色条：区间内部还要同时表达"已播放 / 未播放"，
+ * 再叠一层彩色会把这两段混成一片；压暗只是降低明度，内部的两段对比仍在。
+ * 这与设计给的示意图一致（覆盖区内的蓝和灰都暗了一档）。
+ */
+@Composable
+private fun AbLoopOverlay(
+    aFraction: Float,
+    bFraction: Float?,
+    thumbPx: Float,
+    modifier: Modifier = Modifier
+) {
+    val measurer = rememberTextMeasurer()
+    val flagColor = MaterialTheme.colorScheme.primary
+    val letterColor = MaterialTheme.colorScheme.onPrimary
+
+    Canvas(modifier = modifier) {
+        val startX = thumbPx / 2f
+        val usable = (size.width - thumbPx).coerceAtLeast(1f)
+        fun xOf(f: Float) = startX + usable * f
+        val trackPx = Size.seekTrack.toPx()
+        val centerY = size.height / 2f
+
+        if (bFraction != null) {
+            val left = xOf(aFraction)
+            val right = xOf(bFraction)
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.28f),
+                topLeft = Offset(left, centerY - trackPx / 2f),
+                size = GeometrySize((right - left).coerceAtLeast(1f), trackPx),
+                cornerRadius = CornerRadius(trackPx / 2f)
+            )
+        }
+
+        // 标记：旗面 + 向下的尖，字母画在旗面中间
+        val flagW = 18.dp.toPx()
+        val flagH = 12.dp.toPx()
+        val tipH = 4.dp.toPx()
+        val top = 4.dp.toPx()
+
+        fun drawFlag(fraction: Float, letter: String) {
+            val cx = xOf(fraction)
+            val left = (cx - flagW / 2f).coerceIn(0f, size.width - flagW)
+            val path = Path().apply {
+                val r = 3.dp.toPx()
+                moveTo(left + r, top)
+                lineTo(left + flagW - r, top)
+                quadraticTo(left + flagW, top, left + flagW, top + r)
+                lineTo(left + flagW, top + flagH - r)
+                quadraticTo(left + flagW, top + flagH, left + flagW - r, top + flagH)
+                lineTo(cx + 3.dp.toPx(), top + flagH)
+                lineTo(cx, top + flagH + tipH)
+                lineTo(cx - 3.dp.toPx(), top + flagH)
+                lineTo(left + r, top + flagH)
+                quadraticTo(left, top + flagH, left, top + flagH - r)
+                lineTo(left, top + r)
+                quadraticTo(left, top, left + r, top)
+                close()
+            }
+            drawPath(path, flagColor)
+            val layout = measurer.measure(
+                AnnotatedString(letter),
+                style = TextStyle(
+                    color = letterColor,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            drawText(
+                textLayoutResult = layout,
+                topLeft = Offset(
+                    cx - layout.size.width / 2f,
+                    top + (flagH - layout.size.height) / 2f
+                )
+            )
+        }
+
+        drawFlag(aFraction, "A")
+        if (bFraction != null) drawFlag(bFraction, "B")
+    }
+}

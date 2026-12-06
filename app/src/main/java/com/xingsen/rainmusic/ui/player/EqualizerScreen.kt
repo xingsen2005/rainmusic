@@ -44,6 +44,7 @@ import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import java.util.Locale
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /** 10 段均衡器的中心频率（原型标注值，仅作展示） */
 private val BANDS = listOf("31.5", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
@@ -85,7 +86,7 @@ fun EqualizerScreen(
                         Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show()
                     },
                 shape = RoundedCornerShape(Radius.button),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Row(
                     modifier = Modifier
@@ -117,7 +118,7 @@ fun EqualizerScreen(
                         Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show()
                     },
                 shape = CircleShape,
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(

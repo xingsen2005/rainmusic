@@ -41,6 +41,8 @@ import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
+import com.xingsen.rainmusic.ui.theme.Elevation
+import com.xingsen.rainmusic.ui.common.GlassSheet
 
 /**
  * 快捷功能按钮设置页（原型：一个开关 + 左边 / 右边两行）。
@@ -74,7 +76,7 @@ fun QuickButtonSettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = Space.gutter, vertical = 5.dp),
                     shape = RoundedCornerShape(Radius.card),
-                    shadow = 2.dp
+                    shadow = Elevation.card
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SwitchRow(
@@ -212,11 +214,9 @@ private fun QuickActionPicker(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+        sheetState = sheetState
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
             Column(
@@ -240,7 +240,7 @@ private fun QuickActionPicker(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     options.forEachIndexed { index, action ->

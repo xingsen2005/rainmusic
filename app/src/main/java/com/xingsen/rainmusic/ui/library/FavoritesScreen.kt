@@ -25,6 +25,7 @@ import com.xingsen.rainmusic.data.FavoritesRepository
 import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.AppIcons
+import com.xingsen.rainmusic.ui.common.animateListItem
 import com.xingsen.rainmusic.ui.common.EmptyState
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.common.SongRow
@@ -92,10 +93,13 @@ fun FavoritesScreen(
             ) {
                 itemsIndexed(list, key = { _, song -> song.id }) { index, song ->
                     SongRow(
+                        modifier = animateListItem(index),
                         song = song,
                         onClick = { controller.play(list, index) },
                         onMoreClick = { onSongMore(song) },
-                        isPlaying = song.id == playingId
+                        isPlaying = song.id == playingId,
+                        // 暂停时跳动条要停：isPlaying 表示"当前是这一首"，不是"正在出声"
+                        audioActive = queue.isPlaying,
                     )
                 }
             }

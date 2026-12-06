@@ -46,6 +46,7 @@ import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.util.CoverImage
 import com.xingsen.rainmusic.util.CoverKind
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /** 搜索页：实时过滤歌曲/专辑/艺术家；空结果显示"没有搜索结果" */
 @Composable
@@ -97,7 +98,7 @@ fun SearchScreen(
                     .size(Size.backButton)
                     .clickable(onClick = onBack),
                 shape = androidx.compose.foundation.shape.CircleShape,
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
@@ -139,7 +140,9 @@ fun SearchScreen(
                             song = song,
                             onClick = { controller.play(matchedSongs, matchedSongs.indexOf(song)) },
                             onMoreClick = { onSongMore(song) },
-                            isPlaying = song.id == playingId
+                            isPlaying = song.id == playingId,
+                            // 暂停时跳动条要停：isPlaying 表示"当前是这一首"，不是"正在出声"
+                            audioActive = queue.isPlaying,
                         )
                     }
                 }

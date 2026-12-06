@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.data.SortKeyUtil
 import com.xingsen.rainmusic.data.model.Genre
 import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
@@ -37,6 +38,7 @@ import com.xingsen.rainmusic.ui.common.SongRow
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
  * 流派详情：该流派下的歌曲列表。
@@ -52,13 +54,18 @@ fun GenreDetailScreen(
     controller: PlaybackController,
     onBack: () -> Unit,
     onSongMore: (Song) -> Unit,
+    onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var songs by remember(genre.id) { mutableStateOf<List<Song>>(emptyList()) }
     var loaded by remember(genre.id) { mutableStateOf(false) }
 
     LaunchedEffect(genre.id) {
-        songs = library.songsOfGenre(genre.id).sortedBy { it.sortKey }
+        songs = library.songsOfGenre(genre.id).sortedWith(
+            compareBy<Song> { SortKeyUtil.tierOf(it.title).ordinal }
+                .thenBy { SortKeyUtil.secondaryKey(it.title) }
+                .thenBy { it.title.lowercase() }
+        )
         loaded = true
     }
 
@@ -76,7 +83,7 @@ fun GenreDetailScreen(
                     .size(Size.backButton)
                     .clickable(onClick = onBack),
                 shape = CircleShape,
-                shadow = 4.dp
+                shadow = Elevation.card
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
@@ -118,9 +125,14 @@ fun GenreDetailScreen(
         itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
             SongRow(
                 song = song,
-                onClick = { controller.play(songs, index) },
+                onClick = {
+                    controller.play(songs, index)
+                    onOpenPlayer()
+                },
                 onMoreClick = { onSongMore(song) },
-                isPlaying = song.id == playingId
+                isPlaying = song.id == playingId,
+                // 暂停时跳动条要停：isPlaying 表示"当前是这一首"，不是"正在出声"
+                audioActive = queue.isPlaying,
             )
         }
     }

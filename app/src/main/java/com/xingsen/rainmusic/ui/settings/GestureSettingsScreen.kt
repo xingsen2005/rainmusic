@@ -40,6 +40,8 @@ import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
+import com.xingsen.rainmusic.ui.theme.Elevation
+import com.xingsen.rainmusic.ui.common.GlassSheet
 
 /**
  * 手势控制设置页（原型：单张卡片 11 行，左标签 + 右当前动作 + 箭头）。
@@ -71,7 +73,7 @@ fun GestureSettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = Space.gutter, vertical = 5.dp),
                     shape = RoundedCornerShape(Radius.card),
-                    shadow = 2.dp
+                    shadow = Elevation.card
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         GestureId.entries.forEachIndexed { index, gesture ->
@@ -183,12 +185,9 @@ private fun GestureActionPicker(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val options = gesture.availableActions()
 
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        // 与更多操作弹层一致：底色用页面底色，让内部白卡片真的浮起来
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+        sheetState = sheetState
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
             Column(
@@ -216,7 +215,7 @@ private fun GestureActionPicker(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     options.forEachIndexed { index, action ->

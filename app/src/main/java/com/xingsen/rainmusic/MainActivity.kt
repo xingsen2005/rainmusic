@@ -25,6 +25,7 @@ import com.xingsen.rainmusic.data.ShortcutAction
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.DetailScreen
 import com.xingsen.rainmusic.ui.RainMusicApp
+import com.xingsen.rainmusic.ui.rememberReduceMotion
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -98,12 +99,19 @@ class MainActivity : ComponentActivity() {
         audioGranted = hasAudioPermission()
 
         setContent {
-            RainMusicApp(
-                controller = playback,
-                initialDetail = shortcutDetail,
-                shortcutTick = shortcutTick,
-                permissionTick = permissionTick
-            )
+            // 动效开关在最外层提供：任何页面、任何动效都用同一个来源，
+            // 避免每处自己读 Settings.Global（那样还会漏掉运行中切换开关的情况）
+            val reduceMotion = rememberReduceMotion()
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.xingsen.rainmusic.ui.theme.LocalReduceMotion provides reduceMotion
+            ) {
+                RainMusicApp(
+                    controller = playback,
+                    initialDetail = shortcutDetail,
+                    shortcutTick = shortcutTick,
+                    permissionTick = permissionTick
+                )
+            }
         }
 
         if (!audioGranted) {

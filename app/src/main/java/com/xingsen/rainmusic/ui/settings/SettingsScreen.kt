@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +34,12 @@ import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
-import com.xingsen.rainmusic.ui.theme.DangerText
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
+import com.xingsen.rainmusic.ui.theme.Elevation
+import com.xingsen.rainmusic.ui.common.GlassDialog
 
 /** 设置入口类型：可用项跳转，未实现项置灰并提示 */
 private sealed class SettingsEntry {
@@ -145,7 +145,7 @@ fun SettingsScreen(
     }
 
     if (showRestoreDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showRestoreDialog = false },
             title = { Text(stringResource(R.string.restore_default_title)) },
             text = { Text(stringResource(R.string.restore_default_message)) },
@@ -174,7 +174,7 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = Space.gutter, vertical = 5.dp),
         shape = RoundedCornerShape(Radius.card),
-        shadow = 2.dp
+        shadow = Elevation.card
     ) {
         Column(modifier = Modifier.fillMaxWidth()) { content() }
     }
@@ -201,7 +201,7 @@ private fun SettingsRow(entry: SettingsEntry, onDisabledClick: () -> Unit) {
     // 后者在白底上约 1.8:1，字几乎看不清（真机与设计评审都判定为缺陷）。
     val labelColor = when {
         !enabled -> MaterialTheme.colorScheme.outline
-        entry is SettingsEntry.Danger -> DangerText
+        entry is SettingsEntry.Danger -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }
 

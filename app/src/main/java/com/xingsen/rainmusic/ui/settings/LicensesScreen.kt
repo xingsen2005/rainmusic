@@ -37,6 +37,7 @@ import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
  * 开放源代码许可页。
@@ -85,7 +86,7 @@ fun LicensesScreen(
                         .fillMaxWidth()
                         .padding(horizontal = Space.gutter, vertical = 5.dp),
                     shape = RoundedCornerShape(Radius.card),
-                    shadow = 2.dp
+                    shadow = Elevation.card
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
@@ -127,7 +128,7 @@ fun LicensesScreen(
                             .fillMaxWidth()
                             .padding(horizontal = Space.gutter, vertical = 4.dp),
                         shape = RoundedCornerShape(Radius.card),
-                        shadow = 2.dp
+                        shadow = Elevation.card
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             bundle.libraries.forEachIndexed { index, lib ->

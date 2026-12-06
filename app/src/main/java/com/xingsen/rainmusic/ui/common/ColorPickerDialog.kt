@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,11 +38,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.ui.theme.Radius
-import com.xingsen.rainmusic.ui.theme.Space
 
 /**
  * 颜色选取器：HSV 面板 + 色相条 + 十六进制输入。
@@ -53,6 +49,12 @@ import com.xingsen.rainmusic.ui.theme.Space
  *
  * 十六进制输入是双向的：拖面板会刷新输入框；输入合法值会同步面板。
  * 输入非法时只标红、不覆盖面板状态，用户继续改不会把已选颜色弄丢。
+ *
+ * 容器走 [GlassDialog]（M3 `AlertDialog`）而非自绘 `Dialog`——这是 1.3 统一弹层时
+ * 改的，原因很具体：自绘 `Dialog` + `usePlatformDefaultWidth = false` 时**系统不给
+ * dim**，弹层背后的页面原样亮着，摸上去像一张浮在页面上的卡片而不是模态框。
+ * `AlertDialog` 的窗口带 dim，且能顺带拿到与其余确认框一致的圆角与面色。
+ * 代价是内容宽度被限制在对话框内（约屏宽 - 88dp），HSV 面板相应变窄，不影响操作。
  */
 @Composable
 fun ColorPickerDialog(
@@ -75,30 +77,20 @@ fun ColorPickerDialog(
         hexInvalid = false
     }
 
-    Dialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .padding(horizontal = Space.gutter),
-            shape = RoundedCornerShape(Radius.sheet),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 // 预览：色块 + 当前十六进制值
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -106,9 +98,10 @@ fun ColorPickerDialog(
                             .size(44.dp)
                             .clip(CircleShape)
                             .background(current)
+                            // 与设置页色值行同一口径：描边相对"面"可辨，深色块才不至于糊掉
                             .border(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
                                 shape = CircleShape
                             )
                     )
@@ -129,7 +122,9 @@ fun ColorPickerDialog(
                         .clip(RoundedCornerShape(Radius.card))
                         .pointerInput(Unit) {
                             awaitEachGesture {
-                                val down = awaitFirstDown()
+                                // 面板自己要吃掉纵向拖动（调明度），否则会被外层滚动抢走
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
                                 fun apply(p: Offset) {
                                     saturation = (p.x / size.width).coerceIn(0f, 1f)
                                     value = (1f - p.y / size.height).coerceIn(0f, 1f)
@@ -169,7 +164,8 @@ fun ColorPickerDialog(
                         .clip(RoundedCornerShape(Radius.cover))
                         .pointerInput(Unit) {
                             awaitEachGesture {
-                                val down = awaitFirstDown()
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
                                 fun apply(p: Offset) {
                                     hue = (p.x / size.width).coerceIn(0f, 1f) * 360f
                                     syncHex(Color.hsv(hue, saturation, value))
@@ -219,26 +215,22 @@ fun ColorPickerDialog(
                         .fillMaxWidth()
                         .padding(top = 14.dp)
                 )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                    TextButton(
-                        onClick = { onConfirm(Color.hsv(hue, saturation, value)) },
-                        enabled = !hexInvalid
-                    ) {
-                        Text(stringResource(R.string.action_confirm))
-                    }
-                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(Color.hsv(hue, saturation, value)) },
+                enabled = !hexInvalid
+            ) {
+                Text(stringResource(R.string.action_confirm))
             }
         }
-    }
+    )
 }
 
 /** 输出 `#RRGGBB`（不带 alpha：本取色器只选 RGB，透明度由独立滑块控制） */

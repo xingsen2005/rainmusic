@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.data.NavTab
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.LocalHazeState
 import com.xingsen.rainmusic.ui.common.MiniPlayer
 import com.xingsen.rainmusic.ui.theme.Size
 import dev.chrisbanes.haze.HazeState
@@ -61,7 +62,8 @@ fun AppScaffold(
                 .hazeSource(hazeState)
         ) {
             CompositionLocalProvider(
-                LocalBottomInset provides if (hasBottomPanel) Size.bottomBarInset else 0.dp
+                LocalBottomInset provides if (hasBottomPanel) Size.bottomBarInset else 0.dp,
+                LocalHazeState provides hazeState
             ) {
                 content()
             }

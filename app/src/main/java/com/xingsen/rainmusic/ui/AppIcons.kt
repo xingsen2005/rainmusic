@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -57,6 +58,12 @@ import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
 
 /**
  * 图标集中定义，全部来自 `androidx.compose.material:material-icons-extended`。
@@ -130,6 +137,8 @@ object AppIcons {
     val close = Icons.Filled.Close
     val check = Icons.Filled.Check
     val add = Icons.Filled.Add
+    /** 定位到当前播放曲目：准星造型，比"向下箭头"更能表达"跳到这一首" */
+    val locate = Icons.Filled.MyLocation
 
     // ---------- 设置页 ----------
     val back = Icons.AutoMirrored.Filled.ArrowBack
@@ -145,6 +154,43 @@ object AppIcons {
     // 永久删除用 DeleteForever 而不是垃圾桶：菜单里"移除"太多，
     // 只有一个图标明确带"不可恢复"的含义才不会被当成隐藏
     val deleteForever = Icons.Filled.DeleteForever
+
+    // ---------- 更多操作里的时间轴类功能 ----------
+    /**
+     * 倒放：用「快退」的实心双箭头。Material 没有"倒着播"的图标，
+     * 双箭头在这个菜单里不会被误读成"上一首"（上一首是单箭头 + 竖线）。
+     */
+    val reverse = Icons.Filled.FastRewind
+
+    /**
+     * A-B 循环：一条轨道 + 两个向下标记。
+     *
+     * 造型刻意与播放页进度条上的 A / B 标记一致（同一个符号在两个位置出现，
+     * 用户点完菜单再看进度条能对上）。Material 的 Repeat 已经给了播放模式，
+     * 这里复用会让"循环这一首"和"循环这一段"变成同一个图标。
+     */
+    val abLoop: ImageVector = ImageVector.Builder(
+        name = "abLoop",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        // 轨道
+        path(fill = SolidColor(Color.White)) {
+            moveTo(2f, 17f); lineTo(22f, 17f); lineTo(22f, 19f); lineTo(2f, 19f); close()
+        }
+        // A 标记
+        path(fill = SolidColor(Color.White)) {
+            moveTo(5f, 6f); lineTo(11f, 6f); lineTo(11f, 12f)
+            lineTo(8f, 15f); lineTo(5f, 12f); close()
+        }
+        // B 标记
+        path(fill = SolidColor(Color.White)) {
+            moveTo(13f, 6f); lineTo(19f, 6f); lineTo(19f, 12f)
+            lineTo(16f, 15f); lineTo(13f, 12f); close()
+        }
+    }.build()
 
     // ---------- 媒体来源 ----------
     val folder = Icons.Filled.Folder

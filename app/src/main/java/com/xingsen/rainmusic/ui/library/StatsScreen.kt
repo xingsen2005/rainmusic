@@ -1,9 +1,10 @@
 package com.xingsen.rainmusic.ui.library
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,18 +40,36 @@ import com.xingsen.rainmusic.data.model.Genre
 import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.common.EmptyState
-import com.xingsen.rainmusic.ui.common.InfoCard
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
-import com.xingsen.rainmusic.ui.common.SectionTitle
+import com.xingsen.rainmusic.ui.common.TabHorizontalPadding
+import com.xingsen.rainmusic.ui.common.UnderlineTabs
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
+import kotlinx.coroutines.launch
 
-/** 每块最多展示多少条，避免"从未播放"这种长尾把页面撑到几千行 */
-private const val STAT_LIMIT = 6
+/**
+ * 每个榜单最多展示多少条。
+ *
+ * 2026-12-06 从 6 抬到 100（用户要求）：统计页改成标签页之后，一个页面只放一个榜单，
+ * 纵向空间全给它，6 条的时代是"五个榜单一页纵向排下来"的产物，现在没有那个约束了。
+ */
+private const val STAT_LIMIT = 100
+
+/** 统计页的五个标签，顺序即展示顺序 */
+private enum class StatTab(@param:StringRes val labelRes: Int) {
+    MOST_PLAYED(R.string.stats_most_played),
+    NEVER_PLAYED(R.string.stats_never_played),
+    TOP_ARTISTS(R.string.stats_top_artists),
+    TOP_ALBUMS(R.string.stats_top_albums),
+    TOP_GENRES(R.string.stats_top_genres)
+}
 
 /**
  * 统计数据：最多播放 / 从未播放 / 最爱艺术家 / 最爱专辑 / 最爱流派。
+ *
+ * 原来五项纵向排在一页里，每项只截 6 条——五个 `InfoCard` 叠下来，
+ * 想看清"第 7 名是谁"必须换页面。现在改成标签页左右切换，一页一个榜单、最多 100 条。
  *
  * 全部由「播放次数表 × 当前可见歌曲」现算，不额外持久化汇总结果——
  * 隐藏一首歌或删一个文件后，排行应该立刻跟着变，而不是留着一份过期的 Top N。
@@ -60,11 +83,14 @@ fun StatsScreen(
     onAlbumClick: (Album) -> Unit,
     onArtistClick: (Artist) -> Unit,
     onGenreClick: (Genre) -> Unit,
+    onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val songs by library.songs.collectAsStateWithLifecycle()
     val albums by library.albums.collectAsStateWithLifecycle()
     val artists by library.artists.collectAsStateWithLifecycle()
+    // 流派排行要查 MediaStore 成员表，必须等流派扫描完才有东西可算
+    val genres by library.genres.collectAsStateWithLifecycle()
     val counts by stats.playCounts.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     val mostPlayed = remember(songs, counts) {
@@ -73,7 +99,7 @@ fun StatsScreen(
             .take(STAT_LIMIT)
     }
     val neverPlayed = remember(songs, counts) {
-        songs.filter { (counts[it.id] ?: 0) == 0 }
+        songs.filter { (counts[it.id] ?: 0) == 0 }.take(STAT_LIMIT)
     }
     val topArtists = remember(artists, songs, counts) {
         if (counts.isEmpty()) emptyList() else {
@@ -96,9 +122,12 @@ fun StatsScreen(
         }
     }
 
-    // 流派排行要查 MediaStore 成员表，代价比前四项高，单独异步算一次
+    // 流派排行要查 MediaStore 成员表，代价比前四项高，单独异步算一次。
+    // 依赖里必须带 genres.size：播放次数从 DataStore 读得比流派扫描快，
+    // 只在 counts 上挂 key 时，流派还没扫完就已经算过一次（结果空），之后不会再重算——
+    // 表现就是"最爱流派"永远显示"还没有播放记录"。
     var topGenres by remember { mutableStateOf<List<Pair<Genre, Int>>>(emptyList()) }
-    LaunchedEffect(counts, songs.size) {
+    LaunchedEffect(counts, songs.size, genres.size) {
         topGenres = library.genrePlayTotals(counts).take(STAT_LIMIT)
     }
 
@@ -107,139 +136,180 @@ fun StatsScreen(
     val totalPlays = remember(songs, counts) { songs.sumOf { counts[it.id] ?: 0 } }
     val hasAnyPlay = totalPlays > 0
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
-    ) {
-        item {
-            Text(
-                text = stringResource(R.string.tab_stats),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(
-                    start = Space.gutter,
-                    end = Space.gutter,
-                    top = 8.dp
-                )
+    val tabs = StatTab.entries
+    val pagerState = rememberPagerState(pageCount = { tabs.size })
+    val scope = rememberCoroutineScope()
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Text(
+            text = stringResource(R.string.tab_stats),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(
+                start = Space.gutter,
+                end = Space.gutter,
+                top = 8.dp,
+                bottom = 2.dp
             )
-        }
+        )
 
         if (!hasAnyPlay) {
-            item {
-                EmptyState(
-                    message = stringResource(R.string.stats_empty),
-                    hint = stringResource(R.string.stats_empty_hint)
+            EmptyState(
+                message = stringResource(R.string.stats_empty),
+                hint = stringResource(R.string.stats_empty_hint)
+            )
+            return@Column
+        }
+
+        UnderlineTabs(
+            titles = tabs.map { stringResource(it.labelRes) },
+            selectedIndex = pagerState.currentPage,
+            onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
+            fraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+            modifier = Modifier.padding(horizontal = Space.gutter - TabHorizontalPadding)
+        )
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1
+        ) { page ->
+            when (tabs[page]) {
+                StatTab.MOST_PLAYED -> SongStatPage(
+                    songs = mostPlayed,
+                    emptyText = stringResource(R.string.stats_empty),
+                    countOf = { counts[it.id] ?: 0 },
+                    onPlay = { index ->
+                        controller.play(mostPlayed, index)
+                        onOpenPlayer()
+                    },
+                    onSongMore = onSongMore
                 )
-            }
-        } else {
-            item { SectionTitle(stringResource(R.string.stats_most_played)) }
-            item {
-                InfoCard {
-                    if (mostPlayed.isEmpty()) {
-                        StatHint(stringResource(R.string.stats_empty))
-                    } else {
-                        mostPlayed.forEachIndexed { index, song ->
-                            StatSongRow(
-                                rank = index + 1,
-                                song = song,
-                                count = counts[song.id] ?: 0,
-                                onClick = { controller.play(mostPlayed, index) },
-                                onLongClick = { onSongMore(song) }
-                            )
-                            if (index != mostPlayed.lastIndex) StatDivider()
-                        }
-                    }
-                }
-            }
 
-            item {
-                SectionTitle(
-                    text = stringResource(R.string.stats_never_played),
-                    trailing = stringResource(R.string.songs_count, neverPlayed.size)
+                StatTab.NEVER_PLAYED -> SongStatPage(
+                    songs = neverPlayed,
+                    emptyText = stringResource(R.string.stats_never_played_none),
+                    countOf = { 0 },
+                    onPlay = { index ->
+                        controller.play(neverPlayed, index)
+                        onOpenPlayer()
+                    },
+                    onSongMore = onSongMore
                 )
-            }
-            item {
-                InfoCard {
-                    if (neverPlayed.isEmpty()) {
-                        StatHint(stringResource(R.string.stats_never_played_none))
-                    } else {
-                        val preview = neverPlayed.take(STAT_LIMIT)
-                        preview.forEachIndexed { index, song ->
-                            StatSongRow(
-                                rank = index + 1,
-                                song = song,
-                                count = 0,
-                                onClick = { controller.play(neverPlayed, index) },
-                                onLongClick = { onSongMore(song) }
-                            )
-                            if (index != preview.lastIndex) StatDivider()
-                        }
-                    }
-                }
-            }
 
-            item { SectionTitle(stringResource(R.string.stats_top_artists)) }
-            item {
-                InfoCard {
-                    if (topArtists.isEmpty()) {
-                        StatHint(stringResource(R.string.stats_empty))
-                    } else {
-                        topArtists.forEachIndexed { index, (artist, total) ->
-                            StatTextRow(
-                                rank = index + 1,
-                                title = artist.name,
-                                subtitle = stringResource(R.string.songs_count, artist.songCount),
-                                value = stringResource(R.string.stats_play_times, total),
-                                onClick = { onArtistClick(artist) }
-                            )
-                            if (index != topArtists.lastIndex) StatDivider()
-                        }
-                    }
-                }
-            }
+                StatTab.TOP_ARTISTS -> TextStatPage(
+                    rows = topArtists.map { (artist, total) ->
+                        StatText(
+                            title = artist.displayName,
+                            subtitle = stringResource(R.string.songs_count, artist.songCount),
+                            value = stringResource(R.string.stats_play_times, total),
+                            onClick = { onArtistClick(artist) }
+                        )
+                    },
+                    emptyText = stringResource(R.string.stats_empty)
+                )
 
-            item { SectionTitle(stringResource(R.string.stats_top_albums)) }
-            item {
-                InfoCard {
-                    if (topAlbums.isEmpty()) {
-                        StatHint(stringResource(R.string.stats_empty))
-                    } else {
-                        topAlbums.forEachIndexed { index, (album, total) ->
-                            StatTextRow(
-                                rank = index + 1,
-                                title = album.displayName,
-                                subtitle = album.displayArtist,
-                                value = stringResource(R.string.stats_play_times, total),
-                                onClick = { onAlbumClick(album) }
-                            )
-                            if (index != topAlbums.lastIndex) StatDivider()
-                        }
-                    }
-                }
-            }
+                StatTab.TOP_ALBUMS -> TextStatPage(
+                    rows = topAlbums.map { (album, total) ->
+                        StatText(
+                            title = album.displayName,
+                            subtitle = album.displayArtist,
+                            value = stringResource(R.string.stats_play_times, total),
+                            onClick = { onAlbumClick(album) }
+                        )
+                    },
+                    emptyText = stringResource(R.string.stats_empty)
+                )
 
-            item { SectionTitle(stringResource(R.string.stats_top_genres)) }
-            item {
-                InfoCard {
-                    if (topGenres.isEmpty()) {
-                        StatHint(stringResource(R.string.stats_empty))
-                    } else {
-                        topGenres.forEachIndexed { index, (genre, total) ->
-                            StatTextRow(
-                                rank = index + 1,
-                                title = genre.name,
-                                subtitle = stringResource(R.string.songs_count, genre.songCount),
-                                value = stringResource(R.string.stats_play_times, total),
-                                onClick = { onGenreClick(genre) }
-                            )
-                            if (index != topGenres.lastIndex) StatDivider()
-                        }
-                    }
-                }
+                StatTab.TOP_GENRES -> TextStatPage(
+                    rows = topGenres.map { (genre, total) ->
+                        StatText(
+                            title = genre.name,
+                            subtitle = stringResource(R.string.songs_count, genre.songCount),
+                            value = stringResource(R.string.stats_play_times, total),
+                            onClick = { onGenreClick(genre) }
+                        )
+                    },
+                    emptyText = stringResource(R.string.stats_empty)
+                )
             }
         }
     }
 }
+
+/** 歌曲榜单页：最多播放 / 从未播放共用 */
+@Composable
+private fun SongStatPage(
+    songs: List<Song>,
+    emptyText: String,
+    countOf: (Song) -> Int,
+    onPlay: (Int) -> Unit,
+    onSongMore: (Song) -> Unit
+) {
+    if (songs.isEmpty()) {
+        StatHintPage(emptyText)
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
+    ) {
+        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+            StatSongRow(
+                rank = index + 1,
+                song = song,
+                count = countOf(song),
+                onClick = { onPlay(index) },
+                onLongClick = { onSongMore(song) }
+            )
+            if (index != songs.lastIndex) StatDivider()
+        }
+    }
+}
+
+/** 文本榜单页：艺术家 / 专辑 / 流派共用 */
+@Composable
+private fun TextStatPage(rows: List<StatText>, emptyText: String) {
+    if (rows.isEmpty()) {
+        StatHintPage(emptyText)
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
+    ) {
+        itemsIndexed(rows) { index, row ->
+            StatTextRow(
+                rank = index + 1,
+                title = row.title,
+                subtitle = row.subtitle,
+                value = row.value,
+                onClick = row.onClick
+            )
+            if (index != rows.lastIndex) StatDivider()
+        }
+    }
+}
+
+/** 榜单为空时的单页提示，保留底部让位，避免内容贴到导航胶囊下面 */
+@Composable
+private fun StatHintPage(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = LocalBottomInset.current),
+        contentAlignment = Alignment.TopStart
+    ) {
+        StatHint(text)
+    }
+}
+
+private data class StatText(
+    val title: String,
+    val subtitle: String,
+    val value: String,
+    val onClick: () -> Unit
+)
 
 @Composable
 private fun StatDivider() {
@@ -323,8 +393,7 @@ private fun StatTextRow(
             .heightIn(min = Size.rowMinHeight)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = rank.toString(),

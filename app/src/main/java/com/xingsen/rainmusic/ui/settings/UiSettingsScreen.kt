@@ -23,8 +23,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -53,6 +51,8 @@ import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.ColorPickerDialog
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.RnSlider
+import com.xingsen.rainmusic.ui.common.RnSliderTrack
 import com.xingsen.rainmusic.ui.common.rememberLyricColors
 import com.xingsen.rainmusic.ui.common.toHexRgb
 import com.xingsen.rainmusic.ui.theme.Radius
@@ -60,6 +60,8 @@ import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.xingsen.rainmusic.ui.theme.Elevation
+import com.xingsen.rainmusic.ui.common.GlassSheet
 
 /**
  * 用户界面设置页（原型：4 张卡片）。
@@ -301,7 +303,7 @@ internal fun UiCard(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = Space.gutter, vertical = 5.dp),
         shape = RoundedCornerShape(Radius.card),
-        shadow = 2.dp
+        shadow = Elevation.card
     ) {
         Column(modifier = Modifier.fillMaxWidth()) { content() }
     }
@@ -420,9 +422,12 @@ private fun ColorSettingRow(label: String, color: Color, onClick: () -> Unit) {
                 .size(20.dp)
                 .clip(CircleShape)
                 .background(color)
+                // 描边用 onSurface 24% 而不是 outlineVariant：色块本身就是"任意颜色"，
+                // 描边必须相对**面**可辨。深色下 #000000 这类深色块贴在 #242130 面上，
+                // outlineVariant 太淡会整个看不见（实测），onSurface 混出来的线两套主题都成立。
                 .border(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
                     shape = CircleShape
                 )
         )
@@ -485,7 +490,7 @@ private fun AlphaSettingRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Slider(
+        RnSlider(
             value = draft,
             onValueChange = { draft = it },
             onValueChangeFinished = { onCommit(draft) },
@@ -531,17 +536,14 @@ private fun DisabledSliderRow(label: String, value: Float) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.outline
         )
-        // 三个颜色全取同一档灰：M3 禁用态默认会画一段"已填充"的浅色轨道，
+        // 禁用态：轨道与推子全压到同一档灰。M3 默认会画一段"已填充"的浅色轨道，
         // 配合灰色推子看起来像"填了一半然后坏了"，而不是"不可用"。
-        Slider(
-            value = value,
-            onValueChange = {},
+        RnSliderTrack(
+            fraction = value,
             enabled = false,
-            colors = SliderDefaults.colors(
-                disabledThumbColor = MaterialTheme.colorScheme.outline,
-                disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                disabledInactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-            ),
+            activeColor = MaterialTheme.colorScheme.outlineVariant,
+            inactiveColor = MaterialTheme.colorScheme.outlineVariant,
+            thumbFill = MaterialTheme.colorScheme.outlineVariant,
             modifier = Modifier.padding(top = 2.dp)
         )
     }
@@ -564,11 +566,9 @@ private fun ThemeModePicker(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+        sheetState = sheetState
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
             Column(
@@ -592,7 +592,7 @@ private fun ThemeModePicker(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ThemeMode.entries.forEachIndexed { index, mode ->
@@ -657,11 +657,9 @@ private fun LanguagePicker(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
 
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
@@ -690,7 +688,7 @@ private fun LanguagePicker(
                     .fillMaxWidth()
                     .padding(horizontal = Space.gutter),
                 shape = RoundedCornerShape(Radius.card),
-                shadow = 2.dp
+                shadow = Elevation.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     AppLanguage.entries.forEachIndexed { index, language ->

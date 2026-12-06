@@ -50,7 +50,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val running: Boolean = false,
         val scanned: Int = 0,
         val total: Int = 0,
-        val found: Int = 0
+        val found: Int = 0,
+        /**
+         * 是否至少完成过一次扫描。
+         *
+         * 没有它就分不清"还没扫"和"扫完了确实没有歌"：两者都是 songs 为空，
+         * 列表页会在启动那一瞬间先闪一下「没有找到本地音乐」再变出列表。
+         */
+        val completed: Boolean = false
     )
 
     private val _scanState = MutableStateFlow(ScanState())
@@ -95,6 +102,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
      */
     private val _selectedPlaylistId = MutableStateFlow(Playlist.DEFAULT_ID)
     val selectedPlaylistId: StateFlow<String> = _selectedPlaylistId.asStateFlow()
+
+    /**
+     * 每个列表的「随机顺序」：listId → 用户洗出来的歌曲 id 序列。
+     *
+     * 为什么不能在 `SongListScreen` 里 `remember`：切换 Tab 会销毁组合，
+     * 洗出来的顺序一离开列表页就丢了——而用户点随机之后往往正是要切走再切回来。
+     *
+     * 只存 id 序列而不是存 Song：媒体库重扫后 Song 对象会换新，
+     * 存 id 才能按当前数据重建，且被删掉的歌自然消失（`mapNotNull`）。
+     */
+    private val _shuffleOrders = MutableStateFlow<Map<String, List<Long>>>(emptyMap())
+    val shuffleOrders: StateFlow<Map<String, List<Long>>> = _shuffleOrders.asStateFlow()
 
     /**
      * 当前列表要显示的歌曲（列表页专用）。
@@ -222,7 +241,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         rebuild()
         _genres.value = genreRepo.scanGenres()
         hasScanned = permissionOk
-        _scanState.value = ScanState(running = false, found = merged.size)
+        _scanState.value = ScanState(running = false, found = merged.size, completed = true)
         refreshCoversAsync(merged)
         merged.size
     }
@@ -269,6 +288,26 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun selectPlaylist(id: String) {
         _selectedPlaylistId.value = id
     }
+
+    /**
+     * 记下洗好的顺序（[songs] 是洗好后的列表，只存 id 序列）。
+     *
+     * 为什么存 id 不存 Song：媒体库重扫后 Song 对象会换新，存 id 才能按当前数据
+     * 重建；被删掉的歌在读取侧 `mapNotNull` 掉，不会留空洞。
+     */
+    fun applyShuffle(listId: String, songs: List<Song>) {
+        _shuffleOrders.value = _shuffleOrders.value + (listId to songs.map { it.id })
+    }
+
+    /** 清掉某个列表的随机顺序（用户改排序 / 恢复顺序时） */
+    fun clearShuffle(listId: String) {
+        if (_shuffleOrders.value.containsKey(listId)) {
+            _shuffleOrders.value = _shuffleOrders.value - listId
+        }
+    }
+
+    /** 某个列表当前的随机顺序（未洗过返回 null） */
+    fun shuffleOrderFor(listId: String): List<Long>? = _shuffleOrders.value[listId]
 
     /** 当前选中的自建列表；默认列表返回 null（它没有对应记录） */
     fun currentPlaylist(): Playlist? =

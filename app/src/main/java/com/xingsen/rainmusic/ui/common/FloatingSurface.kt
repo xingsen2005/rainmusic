@@ -1,27 +1,17 @@
 package com.xingsen.rainmusic.ui.common
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
-import com.xingsen.rainmusic.ui.theme.DividerColor
 import com.xingsen.rainmusic.ui.theme.Radius
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 
 /**
  * 页面内容的底部让位高度（底部导航胶囊 / 迷你播放器占据的区域）。
@@ -32,60 +22,47 @@ import dev.chrisbanes.haze.hazeEffect
  */
 val LocalBottomInset = compositionLocalOf { 0.dp }
 
+/**
+ * 页面级 haze 状态：由 [com.xingsen.rainmusic.ui.AppScaffold] 提供，采集的是整页内容。
+ *
+ * 弹层想"真模糊"就必须复用这个已注册的采集源——自己 new 一个 HazeState 再包一层 hazeSource，
+ * 在 1.6.x 上采不到内容（effect 只画出色、没有模糊），真机已验证。
+ */
+val LocalHazeState = compositionLocalOf<HazeState?> { null }
+
 /** 列表页统一的内容内边距：底部留出胶囊高度 */
 @Composable
 fun listContentPadding(top: Dp = 0.dp, bottomExtra: Dp = 0.dp): PaddingValues =
     PaddingValues(top = top, bottom = LocalBottomInset.current + bottomExtra)
 
 /**
- * 浮动卡片：白面 + 双层阴影 + 0.5dp 描边 +（可选）背部模糊。
+ * 浮动面板 —— 现在只是 [GlassSurface] 的一层兼容壳。
  *
- * 原型的面板都不是标准 Material Surface 的投影（M3 的 elevation 会带主色调 tint，
- * 在 #F1F3F5 灰底上显得发脏），所以这里自己叠：
- * 一层扩散很大的柔和阴影负责"浮起"，一层很浅的描边负责在浅色底上勾出边界。
+ * 保留这个名字是因为全项目 37 处调用都在用它，逐个改成 `GlassSurface` 只会制造 diff；
+ * 材质升级在 [GlassSurface] 里完成：面色 78% → 56%、加 1dp 边缘亮线与顶部高光、
+ * 投影色换成玻璃专用的带紫深色（原来用 M3 的 `Modifier.shadow` 默认色，在 #F1F3F5 上发灰）。
  *
- * @param hazeState 传入即启用毛玻璃；为 null 时是纯白卡片（低版本系统会自动退化为纯色）。
+ * 需要显式指定"实心/带色/玻璃"三档时直接调 [GlassSurface]，别在这里加参数。
  */
 @Composable
 fun FloatingSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(Radius.card),
+    /** 传了颜色就退化成不模糊的实心面（背后没内容可透的位置用它，免得白得发灰） */
     color: Color = Color.Unspecified,
     hazeState: HazeState? = null,
-    hazeAlpha: Float = 0.78f,
-    borderColor: Color = DividerColor,
     shadow: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val face = if (color == Color.Unspecified) MaterialTheme.colorScheme.surface else color
-    val base = modifier
-        .shadow(
-            elevation = shadow,
-            shape = shape,
-            clip = false,
-            ambientColor = Color(0x14000000),
-            spotColor = Color(0x1F000000)
-        )
-        .clip(shape)
-
-    val withBlur = if (hazeState != null) {
-        // Haze 1.6 起 HazeStyle 有 List<HazeTint>/HazeTint 两个构造重载，
-        // 用具名参数会触发歧义，改用 EffectScope 逐项赋值更稳妥。
-        base.hazeEffect(state = hazeState) {
-            backgroundColor = face.copy(alpha = hazeAlpha)
-            blurRadius = 26.dp
-            noiseFactor = 0.04f
-            fallbackTint = HazeTint(face.copy(alpha = hazeAlpha))
-        }
-    } else {
-        base.background(face)
-    }
-
-    Box(
-        modifier = withBlur
-            .border(0.5.dp, borderColor, shape)
-            .padding(contentPadding),
+    GlassSurface(
+        modifier = modifier,
+        shape = shape,
+        variant = if (color == Color.Unspecified) GlassVariant.Glass else GlassVariant.Solid,
+        hazeState = hazeState,
+        tint = color,
+        shadow = shadow,
+        contentPadding = contentPadding,
         content = content
     )
 }

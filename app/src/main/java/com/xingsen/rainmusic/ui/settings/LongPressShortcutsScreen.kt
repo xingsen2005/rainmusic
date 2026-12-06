@@ -51,6 +51,7 @@ import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
  * 桌面长按快捷菜单设置页（原型：开关 + 3 个可排序条目 + 脚注）。
@@ -150,7 +151,7 @@ fun LongPressShortcutsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = Space.gutter, vertical = 5.dp),
                     shape = RoundedCornerShape(Radius.card),
-                    shadow = 2.dp
+                    shadow = Elevation.card
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         config.order.forEachIndexed { index, action ->

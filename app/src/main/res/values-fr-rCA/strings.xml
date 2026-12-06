@@ -7,4 +7,19 @@
     <string name="action_more">Plus d\'actions</string>
     <string name="album_play_all">Tout écouter</string>
     <string name="permissions_title">Autorisations et utilisation</string>
+    <string name="section_all_songs">Tous les titres</string>
+    <string name="ab_loop">Répétition A-B</string>
+    <string name="ab_loop_stop">Arrêter la répétition A-B</string>
+    <string name="ab_point_a">Point A</string>
+    <string name="ab_point_b">Point B</string>
+    <string name="ab_set_here">Définir sur la position actuelle</string>
+    <string name="ab_start">Démarrer la répétition</string>
+    <string name="ab_hint">Définissez les points A et B pour répéter ce passage ; arrêtez pour relire le titre entier.</string>
+    <string name="ab_need_both">Définissez d\'abord le point A et le point B</string>
+    <string name="ab_b_gap">Le point B doit être au moins 1 seconde après le point A</string>
+    <string name="action_reverse">Lecture inversée</string>
+    <string name="reverse_on">Lecture inversée activée</string>
+    <string name="reverse_off">Lecture inversée désactivée</string>
+    <string name="reverse_preparing">Préparation de la lecture inversée…</string>
+    <string name="reverse_failed">Impossible de lire ce titre à l’envers : codec non pris en charge</string>
 </resources>

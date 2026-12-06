@@ -35,6 +35,23 @@ class HiddenSongsRepository(private val context: Context) {
         }
     }
 
+    /**
+     * 批量隐藏：**一次** DataStore 事务写完全部 id。
+     *
+     * 必须批量：`edit` 每调用一次就落一次盘，而 [hiddenIds] 的每次新值又会驱动
+     * `LibraryViewModel.rebuild()` + 列表全量重组。逐首调用等于「N 次 IO + N 轮重组」，
+     * 实测全选 579 首隐藏要 15 秒以上，期间计数一路 631 → 579 → 436 → 0 地掉。
+     * 一次事务之后只有一次发射，列表直接收敛到最终状态。
+     */
+    suspend fun hideAll(ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        context.hiddenSongsDataStore.edit { prefs ->
+            val merged = (prefs[KEY_HIDDEN] ?: emptySet()).toMutableSet()
+            ids.mapTo(merged) { it.toString() }
+            prefs[KEY_HIDDEN] = merged
+        }
+    }
+
     suspend fun unhide(id: Long) {
         context.hiddenSongsDataStore.edit { prefs ->
             prefs[KEY_HIDDEN] = (prefs[KEY_HIDDEN] ?: emptySet()) - id.toString()

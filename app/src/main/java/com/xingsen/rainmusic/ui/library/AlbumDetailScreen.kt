@@ -52,6 +52,7 @@ import com.xingsen.rainmusic.util.CoverImage
 import com.xingsen.rainmusic.util.CoverKind
 import com.xingsen.rainmusic.util.TimeFormatter
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /** 专辑详情：封面 / 名称 / 艺术家 / 播放全部 / 随机播放 / 统计 / 歌曲列表 */
 @Composable
@@ -80,7 +81,7 @@ fun AlbumDetailScreen(
                     .size(Size.backButton)
                     .clickable(onClick = onBack),
                 shape = CircleShape,
-                shadow = 4.dp
+                shadow = Elevation.card
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
@@ -108,13 +109,15 @@ fun AlbumDetailScreen(
             )
         }
         item {
-            // 标题左对齐到 content gutter，与封面左缘、按钮、统计、歌曲行共用同一条栅格。
+            // 专辑名 / 艺术家 / 统计三项居中：封面是整页唯一的视觉主体，
+            // 标题左对齐时和封面左缘形成一条硬边，下方又只有两行短文字，重心偏左很明显
             Text(
                 text = album.displayName,
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = Space.gutter, end = Space.gutter, top = 16.dp)
@@ -125,6 +128,7 @@ fun AlbumDetailScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = Space.gutter, end = Space.gutter, top = 2.dp)
@@ -193,7 +197,9 @@ fun AlbumDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = Space.gutter, end = Space.gutter, top = 4.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
+                // 统计跟着标题一起居中：三项之间留 24dp 太紧，用 SpaceEvenly 均匀铺开，
+                // 既能居中，也不会因为某一项文字长就偏到一边
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 stats.forEach { (value, label) -> StatText(value, label) }
             }
@@ -260,7 +266,7 @@ private fun AlbumSongRow(
 
 @Composable
 private fun StatText(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.Start) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,

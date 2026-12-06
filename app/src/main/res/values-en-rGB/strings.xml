@@ -6,7 +6,21 @@
     <string name="ui_disabled_hint">Greyed-out features will be available in a future release</string>
     <string name="gesture_scope_player">All other gestures work only on the Now Playing screen</string>
     <string name="action_more">More actions</string>
-    <string name="section_hot_songs">Popular songs</string>
     <string name="songinfo_created">Date added</string>
     <string name="action_play_queue">Playback queue</string>
+    <string name="section_all_songs">All songs</string>
+    <string name="ab_loop">A-B repeat</string>
+    <string name="ab_loop_stop">Stop A-B repeat</string>
+    <string name="ab_point_a">Point A</string>
+    <string name="ab_point_b">Point B</string>
+    <string name="ab_set_here">Set to current position</string>
+    <string name="ab_start">Start repeat</string>
+    <string name="ab_hint">Set points A and B to repeat this section; stop to play the whole track again.</string>
+    <string name="ab_need_both">Set point A and point B first</string>
+    <string name="ab_b_gap">Point B must be at least 1 second after point A</string>
+    <string name="action_reverse">Reverse</string>
+    <string name="reverse_on">Reverse playback on</string>
+    <string name="reverse_off">Reverse playback off</string>
+    <string name="reverse_preparing">Preparing reverse playback…</string>
+    <string name="reverse_failed">Cannot reverse this song: unsupported codec</string>
 </resources>

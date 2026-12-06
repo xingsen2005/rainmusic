@@ -30,11 +30,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xingsen.rainmusic.data.NavTab
+import com.xingsen.rainmusic.ui.theme.Motion
+import com.xingsen.rainmusic.ui.common.pressScale
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import dev.chrisbanes.haze.HazeState
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
  * 底部导航：毛玻璃胶囊，项目数可变（1~9），选中项主色。
@@ -80,7 +83,7 @@ fun BottomBar(
             ),
         shape = RoundedCornerShape(Radius.pill),
         hazeState = hazeState,
-        shadow = 12.dp
+        shadow = Elevation.panel
     ) {
         Row(
             modifier = Modifier
@@ -97,6 +100,8 @@ fun BottomBar(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
+                    // 默认 spring 在底栏这种高频点击处收尾偏黏，跟主题的强调曲线不一致
+                    animationSpec = Motion.standard(),
                     label = "tabColor"
                 )
                 val interaction = remember { MutableInteractionSource() }
@@ -108,6 +113,9 @@ fun BottomBar(
                             if (tabs.size <= 5) Modifier.widthIn(min = 48.dp) else Modifier
                         )
                         .fillMaxHeight()
+                        // Tab 比整行卡片小，缩放幅度取 0.94 才有"按下去"的读数；
+                        // 0.98 在 48dp 的格子里几乎看不出来
+                        .pressScale(pressedScale = 0.94f)
                         .clickable(
                             interactionSource = interaction,
                             indication = null

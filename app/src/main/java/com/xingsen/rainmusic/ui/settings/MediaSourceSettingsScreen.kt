@@ -51,7 +51,6 @@ import com.xingsen.rainmusic.data.MediaSourceConfig
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
-import com.xingsen.rainmusic.ui.theme.DangerText
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.SecondaryButtonBg
 import com.xingsen.rainmusic.ui.theme.SecondaryButtonBgDark
@@ -112,7 +111,7 @@ fun MediaSourceSettingsScreen(
                     Text(
                         text = stringResource(R.string.media_source_no_source),
                         style = MaterialTheme.typography.labelMedium,
-                        color = DangerText,
+                        color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(
                             start = Space.gutter + 4.dp,
                             end = Space.gutter + 4.dp,
@@ -365,7 +364,7 @@ private fun FolderRow(
         Text(
             text = stringResource(R.string.media_source_remove),
             style = MaterialTheme.typography.bodyMedium,
-            color = DangerText,
+            color = MaterialTheme.colorScheme.error,
             modifier = Modifier
                 .clip(RoundedCornerShape(Radius.small))
                 .clickable { onRemove() }

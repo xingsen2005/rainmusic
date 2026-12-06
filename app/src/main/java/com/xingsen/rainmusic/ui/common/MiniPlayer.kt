@@ -31,6 +31,7 @@ import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.util.CoverImage
 import com.xingsen.rainmusic.util.CoverKind
 import dev.chrisbanes.haze.HazeState
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
  * 迷你播放器：详情页底部显示（封面 / 曲名 / 艺术家 / 播放键 / 队列键）。
@@ -61,7 +62,7 @@ fun MiniPlayer(
             .clickable(onClick = onOpenPlayer),
         shape = RoundedCornerShape(Radius.card),
         hazeState = hazeState,
-        shadow = 12.dp
+        shadow = Elevation.panel
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),

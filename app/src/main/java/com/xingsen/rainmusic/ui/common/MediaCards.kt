@@ -65,9 +65,9 @@ fun ArtistRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Size.rowMinHeight)
+            .heightIn(min = Size.mediaRowHeight)
             .clickable(onClick = onClick)
-            .padding(horizontal = Space.gutter, vertical = 4.dp),
+            .padding(horizontal = Space.gutter, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         CoverImage(

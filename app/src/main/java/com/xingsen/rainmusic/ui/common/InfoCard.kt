@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Space
+import com.xingsen.rainmusic.ui.theme.Elevation
 
 /**
  * 内容区块标题。用于统计页这类"一页多块"的页面：
@@ -64,7 +65,7 @@ fun InfoCard(
             .fillMaxWidth()
             .padding(horizontal = Space.gutter, vertical = 3.dp),
         shape = RoundedCornerShape(Radius.card),
-        shadow = 2.dp
+        shadow = Elevation.card
     ) {
         Column(modifier = Modifier.fillMaxWidth(), content = content)
     }

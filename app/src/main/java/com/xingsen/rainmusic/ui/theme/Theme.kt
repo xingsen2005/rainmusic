@@ -2,10 +2,12 @@ package com.xingsen.rainmusic.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -84,12 +86,24 @@ fun RainMusicTheme(
     content: @Composable () -> Unit
 ) {
     val scheme = remember(darkTheme, seedColor) { buildScheme(darkTheme, seedColor) }
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content
-    )
+    val glass = if (darkTheme) DarkGlass else LightGlass
+    // 玻璃 token 与配色同步切换：弹层、底栏、播放条都从这里取面色与亮线。
+    //
+    // LocalContentColor 必须在这里给：它的框架默认值是**黑色**，而 Material3 只在 `Surface`
+    // 内部才会按背景色推导一次。本项目的容器是自绘的 Box / GlassSurface，不走 Surface，
+    // 于是任何没显式写 color/tint 的文字与图标在深色主题下都会变成黑字黑图标
+    //（真机复现：顶栏「默认列表」、搜索按钮、多选条的关闭 ×）。
+    CompositionLocalProvider(
+        LocalGlass provides glass,
+        LocalContentColor provides scheme.onSurface
+    ) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }
 
 private fun buildScheme(dark: Boolean, seed: Color?): ColorScheme {
