@@ -38,6 +38,7 @@
     <string name="restore_default_title">Restore default settings</string>
     <string name="restore_default_message">Theme, sorting and other settings will be reset. Favorites and music files will not be deleted.</string>
     <string name="action_confirm">OK</string>
+    <string name="action_language_confirm">Confirm</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_selected">Selected</string>
     <string name="about_version">Version: %1$s</string>
@@ -50,8 +51,7 @@
     <string name="license_no_browser">No app available to open web pages</string>
     <string name="gesture_swipe_up">Swipe up</string>
     <string name="gesture_swipe_down">Swipe down</string>
-    <string name="gesture_swipe_left">Swipe left</string>
-    <string name="gesture_swipe_right">Swipe right</string>
+    <string name="gesture_two_finger_swipe_down">Two-finger swipe down</string>
     <string name="gesture_tap_cover">Tap album art</string>
     <string name="gesture_double_tap_top">Double-tap the top area</string>
     <string name="gesture_long_press_progress">Long-press the progress bar</string>
@@ -68,6 +68,7 @@
     <string name="gesture_action_scroll_top">Back to top</string>
     <string name="gesture_action_fine_seek">Fine seek</string>
     <string name="gesture_action_random_next">Random next track</string>
+    <string name="gesture_action_multi_select">Multiple select</string>
     <string name="gesture_action_none">Do nothing</string>
     <string name="gesture_pick_action">Choose an action</string>
     <string name="gesture_scope_player">All other gestures work only on the Now Playing screen</string>
@@ -90,6 +91,15 @@
     <string name="theme_mode_pick">Choose appearance</string>
     <string name="ui_motion">Advanced animations</string>
     <string name="ui_disabled_hint">Grayed-out features will be available in a future release</string>
+    <string name="visual_animation_label">Animation effects</string>
+    <string name="visual_material_label">Material effects</string>
+    <string name="visual_material_demo">Material effect preview</string>
+    <string name="visual_level_off">Off</string>
+    <string name="visual_level_less">Less</string>
+    <string name="visual_level_balanced">Balanced</string>
+    <string name="visual_level_more">More</string>
+    <string name="visual_level_extreme">Extreme</string>
+    <string name="visual_effects_hint">Visual effects add liquid glass and non-linear animation to the main screen, bottom bar, backgrounds and home-screen widgets. Balanced and above use more performance.</string>
     <string name="settings_quick_buttons">Quick buttons</string>
     <string name="quick_buttons_enable">Enable side quick buttons</string>
     <string name="quick_buttons_left">Left</string>
@@ -131,7 +141,7 @@
     <string name="permission_required_list">Required: %1$s.</string>
     <string name="permission_optional_list">Optional: %1$s — denying them only disables the related feature.</string>
     <string name="permission_service_note">%1$s are system service permissions, granted automatically at install time and not used to access contacts, photos, location or any personal data.</string>
-    <string name="permission_privacy_note">The app does not request INTERNET or storage write permission. Library scanning, playback and lyrics reading all happen on this device; no data is uploaded and there are no ad or analytics components.</string>
+    <string name="permission_privacy_note">The app requests only the permissions needed to play music, show lyrics and control playback. Library scanning, playback and lyrics reading all happen on this device; this version does not use the network, uploads no data and contains no ad or analytics components.</string>
     <string name="permission_revoke_note">You can revoke these permissions in system settings at any time. If music access is revoked, the library will be empty but the app still opens normally.</string>
     <string name="settings_restored">Defaults restored</string>
     <string name="shortcuts_title">Long press shortcuts</string>
@@ -241,6 +251,7 @@
     <string name="action_play">Play</string>
     <string name="action_more">More actions</string>
     <string name="action_search">Search</string>
+    <string name="action_multi_select">Select</string>
     <string name="action_sort">Sort</string>
     <string name="action_grid_view">Grid view</string>
     <string name="action_list_view">List view</string>
@@ -262,7 +273,7 @@
     <string name="album_songs">Songs</string>
     <string name="album_total_duration">Total duration</string>
     <string name="album_release_year">Release year</string>
-    <string name="no_lyrics">No local lyrics</string>
+    <string name="no_lyrics">No lyrics</string>
     <string name="no_playing_song">No song</string>
     <string name="no_artist_name">Artist</string>
     <string name="action_shuffle">Shuffle</string>
@@ -284,6 +295,7 @@
     <string name="songinfo_title">Title</string>
     <string name="songinfo_artist">Artist</string>
     <string name="songinfo_album">Album</string>
+    <string name="songinfo_genre">Genre</string>
     <string name="songinfo_created">Date added</string>
     <string name="songinfo_duration">Duration</string>
     <string name="songinfo_bitrate">Bitrate</string>
@@ -291,7 +303,6 @@
     <string name="songinfo_bit_depth">Bit depth</string>
     <string name="songinfo_size">Size</string>
     <string name="songinfo_format">Format</string>
-    <string name="date_pattern">%1$d/%2$d/%3$d</string>
     <string name="permissions_title">Permissions and usage</string>
     <string name="permission_go_settings">Go to system settings</string>
     <string name="permission_required"> (required)</string>
@@ -339,4 +350,58 @@
     <string name="reverse_off">Reverse playback off</string>
     <string name="reverse_preparing">Preparing reverse playback…</string>
     <string name="reverse_failed">Cannot reverse this song: unsupported codec</string>
+    <string name="sort_by_file_size">File size</string>
+    <string name="sort_by_duration">Duration</string>
+    <string name="sort_by_play_count">Play count</string>
+    <string name="sort_by_custom">Custom</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Release date</string>
+    <string name="more_actions_order_title">More actions order</string>
+    <string name="more_actions_order_hint">Hold the menu icon on the right to reorder. Drag an item below to hide it from "More actions" ↓</string>
+    <string name="more_actions_order_all_shown">All actions are shown</string>
+    <string name="more_actions_order_keep_one">Keep at least one action, otherwise "More actions" would be empty</string>
+    <string name="more_actions_order_footer">A-B loop (when reversing) and "Remove from this playlist" appear automatically based on playback state.</string>
+    <string name="artist_short">Artist</string>
+    <string name="album_short">Album</string>
+    <string name="songinfo_edit_metadata">Edit metadata</string>
+    <string name="edit_meta_scope_note">Only text tags and cover art can be changed</string>
+    <string name="edit_meta_unsupported">This format does not support writing tags: %1$s</string>
+    <string name="edit_meta_cover">Cover</string>
+    <string name="edit_meta_cover_change">Change cover</string>
+    <string name="edit_meta_cover_clear">Remove cover</string>
+    <string name="edit_meta_readonly">The following is fixed by the audio encoding and cannot be changed</string>
+    <string name="edit_meta_save">Save</string>
+    <string name="edit_meta_saving">Saving…</string>
+    <string name="edit_meta_done">Metadata saved</string>
+    <string name="edit_meta_failed">Couldn\'t write: %1$s</string>
+    <string name="edit_meta_verify_failed">Verification failed, the original file was not changed</string>
+    <string name="edit_meta_year">Release year</string>
+    <string name="edit_meta_year_invalid">Year must be 4 digits</string>
+    <string name="edit_meta_cover_failed">Couldn\'t read that image</string>
+    <string name="edit_meta_consent_needed">System permission is required to modify this file</string>
+
+    <!-- 额外权限申请与声明 -->
+    <string name="settings_extra_permissions">Extra permissions</string>
+    <string name="extra_network_title">Network</string>
+    <string name="extra_network_purpose">Connects to the internet to match metadata and search lyrics online. If disabled, the app works as a purely local player and any feature that needs the internet is unavailable.</string>
+    <string name="extra_all_files_title">All files access</string>
+    <string name="extra_all_files_purpose">Reads the music library and matches local lyrics. If disabled, lyrics cannot be shown, and the library falls back to the “Music and audio” permission.</string>
+    <string name="extra_permissions_note">Denying these permissions does not break basic playback.</string>
+    <string name="permission_group_network">Connect to the internet</string>
+    <string name="permission_purpose_network">The app is able to access the internet (normal permission, active from install). This version has no online features; whether it actually connects is decided by the “Network” switch on the extra permissions page.</string>
+    <string name="permission_group_motion">Device motion and orientation</string>
+    <string name="permission_purpose_motion">Detects device motion for the “shake the phone” gesture; without it the gesture does nothing.</string>
+    <string name="extra_notification_purpose">Shows the playback panel in the system notification shade; if disabled, playback can only be controlled inside the app.</string>
+    <string name="extra_motion_title">Device motion and orientation</string>
+    <string name="extra_motion_purpose">Defines what the “shake the phone” gesture does; if disabled, shaking triggers nothing.</string>
+    <string name="extra_permissions_start">Get started</string>
+    <string name="first_launch_welcome">Welcome to RainMusic</string>
+    <string name="first_launch_next">Next</string>
+    <string name="online_lyrics_coming">Online lyrics search is planned</string>
+    <string name="permission_group_all_files">All files access</string>
+    <string name="permission_purpose_all_files">Reads .lrc lyric files stored next to the audio files. Without it, lyrics are unavailable.</string>
+
+    <string name="index_bar">Letter index</string>
 </resources>

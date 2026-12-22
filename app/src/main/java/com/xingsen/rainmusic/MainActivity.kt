@@ -1,9 +1,7 @@
 package com.xingsen.rainmusic
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
@@ -16,19 +14,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.xingsen.rainmusic.data.AppLanguage
 import com.xingsen.rainmusic.data.MediaLibraryScanner
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.ShortcutAction
+import com.xingsen.rainmusic.data.permission.RuntimePermissions
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.DetailScreen
 import com.xingsen.rainmusic.ui.RainMusicApp
 import com.xingsen.rainmusic.ui.rememberReduceMotion
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
  * 单 Activity 容器。
@@ -77,13 +73,16 @@ class MainActivity : ComponentActivity() {
     /**
      * 冷启动与 recreate 时都要把语言偏好套到 Configuration 上，否则第一帧会闪一下系统语言。
      *
-     * 这里用 runBlocking 同步读 DataStore：attachBaseContext 早于所有生命周期与协程作用域，
-     * 只能同步取。DataStore 首次读取是磁盘 IO（毫秒级），且只在进程启动/语言切换时发生，
-     * 不会出现在滚动等高频路径。读失败一律回退系统语言，绝不因配置损坏卡住启动。
+     * T-LOD-01：这里只同步读独立小文件镜像（[SettingsRepository.syncLanguage]，不碰 DataStore、
+     * 无 runBlocking）。镜像尚未写入（首次安装 / 升级前）时先用跟随系统兜底，并在
+     * [onCreate] 里异步核对一次——DataStore 里有非系统语言就重建补上。读失败回退系统语言。
      */
     override fun attachBaseContext(newBase: Context) {
         val base = runCatching {
-            val language = runBlocking { SettingsRepository(newBase).state.first() }.language
+            // 只同步读小文件镜像（T-LOD-01）：不碰 DataStore、无 runBlocking。
+            // 镜像尚未写入（首次安装 / 旧版本升级）时回退成跟随系统（不覆盖 locale）——
+            // 之后 setLanguage 会补写镜像，下次启动即命中；绝不在 attachBaseContext 里同步等 DataStore。
+            val language = SettingsRepository.syncLanguage(newBase) ?: AppLanguage.SYSTEM
             applyLanguage(newBase, language)
         }.getOrElse { newBase }
         super.attachBaseContext(base)
@@ -92,6 +91,25 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // 兜底（T-LOD-01）：镜像文件缺失、DataStore 里却有非系统语言（升级前的用户）时，
+        // 首帧会先按系统语言渲染。这里异步核对一次：**先补写镜像**再重建 Activity——
+        // 否则每次冷启动都走这条兜底、每次都闪一次系统语言（第二轮核验的缺口）。
+        // 补写后下一次冷启动 attachBaseContext 同步命中，闪动只发生这一次。
+        //
+        // 必须用 readStoredLanguage 而不是 `get(this).state.first()`：后者是
+        // `stateIn(Eagerly, initialValue = SettingsUiState())`，first() 立刻拿到初值
+        // （language = SYSTEM），DataStore 还没读完，判断永远落空。
+        if (SettingsRepository.syncLanguage(this) == null) {
+            lifecycleScope.launch {
+                val stored = SettingsRepository.readStoredLanguage(this@MainActivity)
+                if (stored != null && stored != AppLanguage.SYSTEM &&
+                    stored != SettingsRepository.syncLanguage(this@MainActivity)
+                ) {
+                    SettingsRepository.writeSyncLanguage(this@MainActivity, stored)
+                    recreate()
+                }
+            }
+        }
         playback = PlaybackController(this)
         playback.connect()
         shortcutDetail = null
@@ -114,8 +132,22 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (!audioGranted) {
-            requestPermissions.launch(requiredPermissions())
+        // 没走过「额外权限申请与声明」的新用户不在这里弹：那一步由声明页的「确认」发起。
+        // 两个发起方同时开火时，后弹的权限对话框会把前一个顶掉（一次只允许存在一个），
+        // 表现就是"点了完成却什么都没问"。
+        lifecycleScope.launch {
+            val config = SettingsRepository.get(this@MainActivity).snapshot().extraPermissions
+            if (config.declared && (!hasAudioPermission() ||
+                    (config.notificationAllowed && !RuntimePermissions.hasNotificationPermission(this@MainActivity)) ||
+                    (config.motionAllowed && !RuntimePermissions.hasMotionPermission(this@MainActivity)))
+            ) {
+                requestPermissions.launch(
+                    RuntimePermissions.required(
+                        includeNotification = config.notificationAllowed,
+                        includeMotion = config.motionAllowed
+                    )
+                )
+            }
         }
     }
 
@@ -157,7 +189,7 @@ class MainActivity : ComponentActivity() {
                     lifecycleScope.launch {
                         // 桌面快捷方式可能在主界面还没扫完时就被点：这里独立扫一次，
                         // 必须用当前媒体来源配置，否则关掉系统媒体库的用户会"点了没反应"
-                        val config = SettingsRepository(this@MainActivity).state.first().mediaSource
+                        val config = SettingsRepository.get(this@MainActivity).snapshot().mediaSource
                         val songs = MediaLibraryScanner(this@MainActivity).scan(config)
                         if (songs.isNotEmpty()) playback.play(songs, 0)
                     }
@@ -197,29 +229,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requiredPermissions(): Array<String> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(
-                Manifest.permission.READ_MEDIA_AUDIO,
-                Manifest.permission.POST_NOTIFICATIONS
-            )
-        } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-            // Android 9 及以下没有系统删除确认框，「永久删除」只能直删，
-            // 必须拿到写权限，否则点了就是一条失败提示
-            arrayOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE
-            )
-        } else {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-
-    private fun hasAudioPermission(): Boolean {
-        val audio = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_AUDIO
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        return ContextCompat.checkSelfPermission(this, audio) == PackageManager.PERMISSION_GRANTED
-    }
+    private fun hasAudioPermission(): Boolean = RuntimePermissions.hasAudioPermission(this)
 }

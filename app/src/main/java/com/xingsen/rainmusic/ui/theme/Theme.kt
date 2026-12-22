@@ -6,12 +6,16 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import com.xingsen.rainmusic.data.MaterialLevel
 import com.xingsen.rainmusic.data.ThemeMode
 
 /**
@@ -42,6 +46,11 @@ private val LightColors = lightColorScheme(
     surfaceContainer = CardBg,
     surfaceContainerHigh = CardBg,
     surfaceContainerHighest = CardBg,
+    // 「次要按钮」的底色只有这一个来源。改造前 `MediaSourceSettingsScreen` 自带一对
+    // SecondaryButtonBg/SecondaryButtonBgDark 常量，与其它页的 secondaryContainer 是两个灰，
+    // 同一个"次要按钮"在两页长得不一样。收进 ColorScheme 之后 `AppButton(Secondary)` 全应用同色。
+    secondaryContainer = SecondaryButtonBg,
+    onSecondaryContainer = Primary,
     outline = TextTertiary,
     outlineVariant = DividerColor,
     error = DangerText,
@@ -66,6 +75,8 @@ private val DarkColors = darkColorScheme(
     surfaceContainer = CardBgDark,
     surfaceContainerHigh = CardBgDark,
     surfaceContainerHighest = CardBgDark,
+    secondaryContainer = SecondaryButtonBgDark,
+    onSecondaryContainer = PrimaryDark,
     outline = TextTertiaryDark,
     outlineVariant = DividerColorDark,
     error = DangerTextDark,
@@ -78,15 +89,34 @@ private val DarkColors = darkColorScheme(
  * [seedColor] 是用户在「用户界面 → 全局主题色」里选的颜色；为空时用原型品牌色。
  * 只覆盖 primary 一族（primary / onPrimary / primaryContainer），其余中性色仍用设计稿色板：
  * 换主题色是为了改强调色，不该把背景和文字灰阶一起带偏。
+ *
+ * [materialLevel] 是设置里的「材质效果」档位。玻璃 token 在这里按档缩放一次，
+ * 全项目 37 处 `FloatingSurface` / `GlassSurface` 调用点都不用改——这是材质档生效的唯一入口。
  */
 @Composable
 fun RainMusicTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     seedColor: Color? = null,
+    materialLevel: MaterialLevel = MaterialLevel.EXTREME,
     content: @Composable () -> Unit
 ) {
     val scheme = remember(darkTheme, seedColor) { buildScheme(darkTheme, seedColor) }
-    val glass = if (darkTheme) DarkGlass else LightGlass
+    /**
+     * 材质档**直接取目标值，不做补间**（原 D-7 的处置）。
+     *
+     * 原来是 `animateFloatAsState(…, 240ms)` 让档位在 240ms 内逐帧插值。代价被低估了：
+     * [LocalGlass] 是 `staticCompositionLocalOf`，喂给它的小数每变一次，全项目 40 个
+     * 玻璃面就整体重组一次；240ms / 16ms ≈ 15 帧，**等于一次调档触发 15 次全量重组**。
+     *
+     * 而收益几乎为零：档位是**拖动滑块**产生的，拖动过程本身就在连续产生新档位，
+     * 再叠一层 240ms 补间只会让界面在拖动时持续重组。
+     *
+     * 所以这里改为瞬时生效：省掉每次调档的 15 次全量重组，观感无损失。
+     */
+    val tier = materialLevel.tier.toFloat()
+    val glass = remember(darkTheme, tier) {
+        (if (darkTheme) DarkGlass else LightGlass).atTier(tier)
+    }
     // 玻璃 token 与配色同步切换：弹层、底栏、播放条都从这里取面色与亮线。
     //
     // LocalContentColor 必须在这里给：它的框架默认值是**黑色**，而 Material3 只在 `Surface`
@@ -146,3 +176,13 @@ fun ThemeMode.resolveDark(systemInDark: Boolean): Boolean = when (this) {
     ThemeMode.LIGHT -> false
     ThemeMode.DARK -> true
 }
+
+/**
+ * 当前**实际生效**的明暗。
+ *
+ * 主题切换是异步落盘的（DataStore → 状态流 → 重组），
+ * 任何需要"现在到底是不是深色"的地方都读它，不要各自去算
+ * `themeMode.resolveDark(isSystemInDarkTheme())`——那样会晚一帧，
+ * 表现为"背景已经变了、图标还是旧的"。
+ */
+val LocalAppliedDark = staticCompositionLocalOf { false }

@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.xingsen.rainmusic.data.model.Song
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -43,18 +45,27 @@ class MediaLibraryScanner(context: Context) {
     suspend fun scan(
         config: MediaSourceConfig,
         onProgress: (FolderSongScanner.Progress) -> Unit = {}
-    ): List<Song> {
+    ): List<Song> = withContext(Dispatchers.IO) {
         val storeSongs = mediaStore.scanSongs(config)
         val folderSongs = folderScanner.scan(
             folders = config.customFolders,
             minDurationMs = config.effectiveMinDurationMs,
             onProgress = onProgress
         )
-        return merge(storeSongs, folderSongs)
+        merge(storeSongs, folderSongs)
     }
 
     /** 每张专辑的封面 Uri（null = 确认没有封面，走占位图）。扫描结束后算一次 */
-    suspend fun resolveArtwork(songs: List<Song>): Map<Long, Uri?> = artworkResolver.resolveAll(songs)
+    suspend fun resolveArtwork(
+        songs: List<Song>,
+        onProgress: ((Map<Long, Uri?>) -> Unit)? = null
+    ): Map<Long, Uri?> = artworkResolver.resolveAll(songs, onProgress)
+
+    /** 标签编辑改了内嵌封面：让这张专辑的封面重新解一次 */
+    fun invalidateArtwork(albumId: Long) = artworkResolver.invalidate(albumId)
+
+    /** 媒体库整体变化：系统封面表的探测结论可能过期，整份索引作废 */
+    fun invalidateArtworkIndex() = artworkResolver.invalidateIndex()
 
     fun groupAlbums(songs: List<Song>, covers: Map<Long, Uri?>) =
         mediaStore.groupAlbums(songs, covers)
@@ -74,8 +85,32 @@ class MediaLibraryScanner(context: Context) {
         if (folderSongs.isEmpty()) return storeSongs
         if (storeSongs.isEmpty()) return folderSongs.sortedBySortKey()
 
+        // O(n×m) 的逐条比对改成「(标题, 艺术家, 时长秒)」哈希索引做 O(n+m)。
+        // 判重语义与旧实现完全一致：标题、艺术家全等，且时长差 |Δ| < 1000ms。
+        // 秒级粒度下相差 1 秒的两首都有可能落在阈值内（例如 999ms 与 2000ms 差 1001ms 不算，
+        // 但 999ms 与 1998ms 算），所以各查 [sec-1, sec, sec+1] 三个桶再按原条件精确确认。
+        val storeIndex = HashMap<String, HashMap<Int, MutableList<Song>>>()
+        for (existing in storeSongs) {
+            storeIndex.getOrPut(existing.title + '\u0000' + existing.artist) { HashMap() }
+                .getOrPut((existing.durationMs / 1000L).toInt()) { ArrayList(1) }
+                .add(existing)
+        }
         val folderOnly = folderSongs.filter { folderSong ->
-            storeSongs.none { existing -> matches(existing, folderSong) }
+            val buckets = storeIndex[folderSong.title + '\u0000' + folderSong.artist]
+            if (buckets == null) {
+                true
+            } else {
+                val sec = (folderSong.durationMs / 1000L).toInt()
+                var matched = false
+                for (s in sec - 1..sec + 1) {
+                    val list = buckets[s] ?: continue
+                    if (list.any { existing -> matches(existing, folderSong) }) {
+                        matched = true
+                        break
+                    }
+                }
+                !matched
+            }
         }
         return (storeSongs + folderOnly).sortedBySortKey()
     }

@@ -1,6 +1,5 @@
 package com.xingsen.rainmusic.ui.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -45,11 +44,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.ui.common.AppSnackbar
 import com.xingsen.rainmusic.data.NavConfig
 import com.xingsen.rainmusic.data.NavTab
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.DividerColor
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
@@ -127,7 +128,7 @@ fun BottomBarOrderScreen(
         // 不可隐藏的项被拖到下方：直接回到原位 + 提示，不要"顺手"把它插到可见区末尾——
         // 那样用户看到的是"位置莫名其妙变了"，而不是"这个不让藏"
         if (!tab.canHide && to >= visibleCount) {
-            Toast.makeText(context, pinnedHint, Toast.LENGTH_SHORT).show()
+            AppSnackbar.show(context, pinnedHint)
             resetDrag()
             return
         }
@@ -181,7 +182,7 @@ fun BottomBarOrderScreen(
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.personalize_bottom_bar_order), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = LocalBottomInset.current + 8.dp)
         ) {

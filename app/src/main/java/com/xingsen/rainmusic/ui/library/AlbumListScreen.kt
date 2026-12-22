@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +39,8 @@ import com.xingsen.rainmusic.ui.common.AlphabetIndex
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.gesture.topAreaDoubleTap
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.TrackScroll
+import com.xingsen.rainmusic.ui.common.glideToItem
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
@@ -57,16 +59,16 @@ fun AlbumListScreen(
     val albums by library.albums.collectAsStateWithLifecycle()
     val mediaSource by library.mediaSource.collectAsStateWithLifecycle()
     // 三段排序（中文 → 其它语言 → #）必须与右侧索引条 A-Z/# 同序，
-    // 否则点 "#" 会跳到页首、点 "A" 却落在中日韩专辑之后
-    val sorted = remember(albums) {
-        albums.sortedWith(
-            compareBy<Album> { SortKeyUtil.tierOf(it.displayName).ordinal }
-                .thenBy { SortKeyUtil.secondaryKey(it.displayName) }
-                .thenBy { it.displayName.lowercase() }
-        )
+    // 否则点 "#" 会跳到页首、点 "A" 却落在中日韩专辑之后。
+    // 排序结果缓存在 ViewModel（F-04）：Tab 切换重建组合时不再重排一遍。
+    val sorted = library.sortedAlbums()
+    // 字母 → 首个下标一次算好；拖拽时不再逐字母 O(n) 扫描
+    val letterFirstIndex = remember(sorted) {
+        SortKeyUtil.firstIndexByInitial(sorted) { it.initial }
     }
     val savedScroll = remember { library.scrollPositionFor("albums") }
     val gridState = rememberLazyGridState(savedScroll.first, savedScroll.second)
+    val density = LocalDensity.current
     DisposableEffect(Unit) {
         onDispose {
             library.saveScrollPosition(
@@ -79,14 +81,9 @@ fun AlbumListScreen(
     val scope = rememberCoroutineScope()
 
     fun jumpTo(letter: String) {
-        val index = SortKeyUtil.tieredTargetIndex(
-            items = sorted,
-            letter = letter,
-            current = gridState.firstVisibleItemIndex * 2,
-            initialOf = { it.initial },
-            nameOf = { it.displayName }
-        )
-        if (index >= 0) scope.launch { gridState.animateScrollToItem(index / 2) }
+        val index = letterFirstIndex[letter] ?: return
+        // 上游标准是瞬时跳转；网格每行 2 张，下标要除以 2
+        scope.launch { gridState.scrollToItem(index / 2) }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -94,7 +91,7 @@ fun AlbumListScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .topAreaDoubleTap { scope.launch { gridState.animateScrollToItem(0) } }
+                .topAreaDoubleTap { scope.launch { gridState.glideToItem(0, density) } }
                 .padding(horizontal = Space.gutter, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -127,6 +124,8 @@ fun AlbumListScreen(
             )
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
+                // 专辑网格滚动时同步滚动信号 → 底栏玻璃走运动档（与歌单列表同一降档通道）
+                TrackScroll(gridState)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     state = gridState,
@@ -140,16 +139,15 @@ fun AlbumListScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.cardGap),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(sorted) { album ->
+                    items(sorted, key = { it.id }, contentType = { 0 }) { album ->
                         AlbumCard(album = album, onClick = { onAlbumClick(album) })
                     }
                 }
+                // 字母索引条：紧凑布局（标准宽度 20dp），整条竖直居中。
+                // 气泡向左溢出到网格上方，不占网格的位置（网格右侧已让出 Space.gutter + 12dp）。
                 AlphabetIndex(
                     onLetterSelected = { jumpTo(it) },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .width(20.dp)
+                    modifier = Modifier.align(Alignment.CenterEnd)
                 )
             }
         }

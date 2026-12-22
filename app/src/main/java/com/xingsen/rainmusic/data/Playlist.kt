@@ -23,18 +23,26 @@ data class Playlist(
     companion object {
         const val DEFAULT_ID = "default"
 
+        /** 单条列表的存储形态：一个列表一个键，改一首歌只重写这一条（T-MEM-06） */
+        fun encodeOne(playlist: Playlist): String {
+            val ids = JSONArray()
+            playlist.songIds.forEach { ids.put(it) }
+            return JSONObject()
+                .put("id", playlist.id)
+                .put("name", playlist.name)
+                .put("songIds", ids)
+                .toString()
+        }
+
+        fun decodeOne(raw: String?): Playlist? {
+            if (raw.isNullOrBlank()) return null
+            return runCatching { parse(JSONObject(raw)) }.getOrNull()
+        }
+
+        /** 旧版整份数组的存储形态：只用于迁移，新数据按 [encodeOne] 存 */
         fun encode(list: List<Playlist>): String {
             val array = JSONArray()
-            list.forEach { playlist ->
-                val ids = JSONArray()
-                playlist.songIds.forEach { ids.put(it) }
-                array.put(
-                    JSONObject()
-                        .put("id", playlist.id)
-                        .put("name", playlist.name)
-                        .put("songIds", ids)
-                )
-            }
+            list.forEach { array.put(JSONObject(encodeOne(it))) }
             return array.toString()
         }
 
@@ -46,22 +54,26 @@ data class Playlist(
                 buildList {
                     for (index in 0 until array.length()) {
                         val item = array.optJSONObject(index) ?: continue
-                        val id = item.optString("id")
-                        val name = item.optString("name")
-                        if (id.isBlank() || name.isBlank() || id == DEFAULT_ID) continue
-                        val ids = item.optJSONArray("songIds")
-                        val songIds = buildList {
-                            if (ids != null) {
-                                for (i in 0 until ids.length()) {
-                                    val value = ids.optLong(i, 0L)
-                                    if (value != 0L) add(value)
-                                }
-                            }
-                        }
-                        add(Playlist(id = id, name = name, songIds = songIds))
+                        parse(item)?.let(::add)
                     }
                 }
             }.getOrDefault(emptyList())
+        }
+
+        private fun parse(item: JSONObject): Playlist? {
+            val id = item.optString("id")
+            val name = item.optString("name")
+            if (id.isBlank() || name.isBlank() || id == DEFAULT_ID) return null
+            val ids = item.optJSONArray("songIds")
+            val songIds = buildList {
+                if (ids != null) {
+                    for (i in 0 until ids.length()) {
+                        val value = ids.optLong(i, 0L)
+                        if (value != 0L) add(value)
+                    }
+                }
+            }
+            return Playlist(id = id, name = name, songIds = songIds)
         }
     }
 }

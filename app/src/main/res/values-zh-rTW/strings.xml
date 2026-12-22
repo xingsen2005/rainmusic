@@ -38,6 +38,7 @@
     <string name="restore_default_title">回復至預設設定</string>
     <string name="restore_default_message">將把主題、排序等設定項目回復為預設值，不會刪除收藏與音樂檔案。</string>
     <string name="action_confirm">確定</string>
+    <string name="action_language_confirm">確認</string>
     <string name="action_cancel">取消</string>
     <string name="action_selected">已選取</string>
     <string name="about_version">版本號：%1$s</string>
@@ -50,8 +51,7 @@
     <string name="license_no_browser">沒有可開啟網頁的應用程式</string>
     <string name="gesture_swipe_up">上滑</string>
     <string name="gesture_swipe_down">下滑</string>
-    <string name="gesture_swipe_left">左滑</string>
-    <string name="gesture_swipe_right">右滑</string>
+    <string name="gesture_two_finger_swipe_down">雙指下滑</string>
     <string name="gesture_tap_cover">點擊專輯封面</string>
     <string name="gesture_double_tap_top">雙擊頂部區域</string>
     <string name="gesture_long_press_progress">長按播放進度條</string>
@@ -68,6 +68,7 @@
     <string name="gesture_action_scroll_top">返回列表頂部</string>
     <string name="gesture_action_fine_seek">毫秒級調整</string>
     <string name="gesture_action_random_next">隨機下一曲</string>
+    <string name="gesture_action_multi_select">多選</string>
     <string name="gesture_action_none">什麼都不做</string>
     <string name="gesture_pick_action">選擇動作</string>
     <string name="gesture_scope_player">其餘手勢僅在播放頁生效</string>
@@ -90,6 +91,15 @@
     <string name="theme_mode_pick">選擇顯示外觀</string>
     <string name="ui_motion">進階視覺動效</string>
     <string name="ui_disabled_hint">灰色項目的功能將在後續版本開放</string>
+    <string name="visual_animation_label">動畫效果</string>
+    <string name="visual_material_label">材質效果</string>
+    <string name="visual_material_demo">材質效果演示</string>
+    <string name="visual_level_off">關閉</string>
+    <string name="visual_level_less">較少</string>
+    <string name="visual_level_balanced">均衡</string>
+    <string name="visual_level_more">較多</string>
+    <string name="visual_level_extreme">極致</string>
+    <string name="visual_effects_hint">啟用視覺動效將會在主介面、底欄、背景、桌面小工具等 UI 中使用液態玻璃和非線性動畫。均衡及以上的檔位會消耗更多效能。</string>
     <string name="settings_quick_buttons">快捷功能按鈕</string>
     <string name="quick_buttons_enable">啟用側邊快捷功能按鈕</string>
     <string name="quick_buttons_left">左邊</string>
@@ -131,7 +141,7 @@
     <string name="permission_required_list">其中必須權限：%1$s。</string>
     <string name="permission_optional_list">可選權限：%1$s，拒絕後僅對應功能不可用。</string>
     <string name="permission_service_note">「%1$s」屬於系統服務權限，安裝後自動授予，不會存取通訊錄、相簿、位置等任何個人資料。</string>
-    <string name="permission_privacy_note">應用程式未申請 INTERNET（網路存取）與儲存寫入權限，掃描媒體庫、播放、讀取歌詞全部在本機完成，不會上傳任何資料，也不含聯網廣告與統計元件。</string>
+    <string name="permission_privacy_note">應用程式只申請播放音樂、顯示歌詞與播放控制所需的權限；媒體庫掃描、播放與歌詞讀取全部在本機完成，本版本不連線、不上傳任何資料，也不含廣告與統計元件。</string>
     <string name="permission_revoke_note">可隨時在系統設定中撤回上述權限；撤回「音樂與音訊」後媒體庫將為空，但應用程式本身仍可正常開啟。</string>
     <string name="settings_restored">已回復預設設定</string>
     <string name="shortcuts_title">長按快捷選單</string>
@@ -241,6 +251,7 @@
     <string name="action_play">播放</string>
     <string name="action_more">更多操作</string>
     <string name="action_search">搜尋</string>
+    <string name="action_multi_select">多選</string>
     <string name="action_sort">排序</string>
     <string name="action_grid_view">網格檢視</string>
     <string name="action_list_view">列表檢視</string>
@@ -262,7 +273,7 @@
     <string name="album_songs">歌曲</string>
     <string name="album_total_duration">總時長</string>
     <string name="album_release_year">發行年份</string>
-    <string name="no_lyrics">暫無本地歌詞</string>
+    <string name="no_lyrics">暫無歌詞</string>
     <string name="no_playing_song">暫無歌曲</string>
     <string name="no_artist_name">藝術家</string>
     <string name="action_shuffle">隨機播放</string>
@@ -284,6 +295,7 @@
     <string name="songinfo_title">標題</string>
     <string name="songinfo_artist">藝術家</string>
     <string name="songinfo_album">專輯</string>
+    <string name="songinfo_genre">流派</string>
     <string name="songinfo_created">建立時間</string>
     <string name="songinfo_duration">時長</string>
     <string name="songinfo_bitrate">位元速率</string>
@@ -291,7 +303,6 @@
     <string name="songinfo_bit_depth">位元深度</string>
     <string name="songinfo_size">大小</string>
     <string name="songinfo_format">格式</string>
-    <string name="date_pattern">%1$d 年 %2$d 月 %3$d 日</string>
     <string name="permissions_title">權限申請與使用情況說明</string>
     <string name="permission_go_settings">前往系統設定</string>
     <string name="permission_required">（必須）</string>
@@ -339,4 +350,58 @@
     <string name="reverse_off">已關閉倒轉播放</string>
     <string name="reverse_preparing">正在準備倒轉播放…</string>
     <string name="reverse_failed">無法倒轉播放這首歌：編碼不支援</string>
+    <string name="sort_by_file_size">檔案大小</string>
+    <string name="sort_by_duration">時長</string>
+    <string name="sort_by_play_count">播放次數</string>
+    <string name="sort_by_custom">自訂</string>
+    <string name="sort_ascending">升冪</string>
+    <string name="sort_descending">降冪</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">發行時間</string>
+    <string name="more_actions_order_title">更多操作排序</string>
+    <string name="more_actions_order_hint">按住右側選單圖示可拖曳排序；拖到下方即從「更多操作」隱藏 ↓</string>
+    <string name="more_actions_order_all_shown">所有選單項目都在顯示</string>
+    <string name="more_actions_order_keep_one">至少要保留一項，否則「更多操作」會是空白視窗</string>
+    <string name="more_actions_order_footer">倒放時的 A-B 循環、自建清單裡的「從此清單移除」由播放狀態自動出現，不受這裡控制。</string>
+    <string name="artist_short">藝人</string>
+    <string name="album_short">專輯</string>
+    <string name="songinfo_edit_metadata">編輯中繼資料</string>
+    <string name="edit_meta_scope_note">僅可修改文字標籤與封面</string>
+    <string name="edit_meta_unsupported">此格式暫不支援寫回標籤：%1$s</string>
+    <string name="edit_meta_cover">封面</string>
+    <string name="edit_meta_cover_change">更換封面</string>
+    <string name="edit_meta_cover_clear">清除封面</string>
+    <string name="edit_meta_readonly">以下資訊由音訊編碼決定，無法修改</string>
+    <string name="edit_meta_save">儲存</string>
+    <string name="edit_meta_saving">正在寫入…</string>
+    <string name="edit_meta_done">中繼資料已寫入</string>
+    <string name="edit_meta_failed">寫入失敗：%1$s</string>
+    <string name="edit_meta_verify_failed">寫入驗證未通過，原檔案未被修改</string>
+    <string name="edit_meta_year">發行年份</string>
+    <string name="edit_meta_year_invalid">年份需為 4 位數字</string>
+    <string name="edit_meta_cover_failed">無法讀取此圖片</string>
+    <string name="edit_meta_consent_needed">需要系統授權才能修改此檔案</string>
+
+    <!-- 额外权限申请与声明 -->
+    <string name="settings_extra_permissions">額外權限申請與聲明</string>
+    <string name="extra_network_title">網路</string>
+    <string name="extra_network_purpose">連線網際網路，線上比對中繼資料、搜尋歌詞；停用此權限，將作為純本機播放器使用，任何需要連線網際網路的功能都將無法使用。</string>
+    <string name="extra_all_files_title">存取所有檔案</string>
+    <string name="extra_all_files_purpose">讀取音樂清單、比對本機歌詞；停用此權限，將無法顯示歌詞；且讀取音樂清單會退回使用「讀取音樂和音訊」權限。</string>
+    <string name="extra_permissions_note">拒絕以上權限不會導致基本功能無法使用。</string>
+    <string name="permission_group_network">連線網際網路</string>
+    <string name="permission_purpose_network">應用程式具備連線能力（一般權限，安裝即生效）。本版本不含線上功能；是否實際連線由「額外權限申請與聲明」中的「網路」開關決定。</string>
+    <string name="permission_group_motion">取得裝置動作與方向</string>
+    <string name="permission_purpose_motion">辨識裝置的運動狀態，用於「搖晃手機」手勢；未授予時該手勢不會觸發任何功能。</string>
+    <string name="extra_notification_purpose">在系統通知列顯示播放控制面板；停用此權限將只能在應用程式中控制音樂的播放。</string>
+    <string name="extra_motion_title">取得裝置動作與方向</string>
+    <string name="extra_motion_purpose">定義「搖晃手機」手勢的功能；停用此權限將導致「搖晃手機」的手勢無法觸發任何功能。</string>
+    <string name="extra_permissions_start">開始使用</string>
+    <string name="first_launch_welcome">歡迎使用雨滴音樂</string>
+    <string name="first_launch_next">下一步</string>
+    <string name="online_lyrics_coming">線上搜尋歌詞功能規劃中</string>
+    <string name="permission_group_all_files">存取所有檔案</string>
+    <string name="permission_purpose_all_files">讀取音訊同目錄下的同名 .lrc 歌詞檔；未授予時歌詞功能無法使用。</string>
+
+    <string name="index_bar">字母索引</string>
 </resources>

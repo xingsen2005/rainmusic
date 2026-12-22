@@ -38,6 +38,7 @@
     <string name="restore_default_title">Standardeinstellungen wiederherstellen</string>
     <string name="restore_default_message">Design, Sortierung und andere Einstellungen werden zurückgesetzt. Favoriten und Audiodateien werden nicht gelöscht.</string>
     <string name="action_confirm">OK</string>
+    <string name="action_language_confirm">Bestätigen</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="action_selected">Ausgewählt</string>
     <string name="about_version">Version: %1$s</string>
@@ -50,8 +51,7 @@
     <string name="license_no_browser">Keine App zum Öffnen von Webseiten vorhanden</string>
     <string name="gesture_swipe_up">Nach oben wischen</string>
     <string name="gesture_swipe_down">Nach unten wischen</string>
-    <string name="gesture_swipe_left">Nach links wischen</string>
-    <string name="gesture_swipe_right">Nach rechts wischen</string>
+    <string name="gesture_two_finger_swipe_down">Zwei-Finger nach unten</string>
     <string name="gesture_tap_cover">Albumcover antippen</string>
     <string name="gesture_double_tap_top">Oberen Bereich doppelt antippen</string>
     <string name="gesture_long_press_progress">Fortschrittsbalken lange drücken</string>
@@ -68,6 +68,7 @@
     <string name="gesture_action_scroll_top">Zurück zum Listenanfang</string>
     <string name="gesture_action_fine_seek">Feinabstimmung in Millisekunden</string>
     <string name="gesture_action_random_next">Zufälliger nächster Titel</string>
+    <string name="gesture_action_multi_select">Mehrfachauswahl</string>
     <string name="gesture_action_none">Nichts tun</string>
     <string name="gesture_pick_action">Aktion auswählen</string>
     <string name="gesture_scope_player">Alle anderen Gesten wirken nur auf dem Wiedergabebildschirm</string>
@@ -90,6 +91,15 @@
     <string name="theme_mode_pick">Darstellung wählen</string>
     <string name="ui_motion">Erweiterte Animationen</string>
     <string name="ui_disabled_hint">Ausgegraute Funktionen sind in einer späteren Version verfügbar</string>
+    <string name="visual_animation_label">Animationseffekte</string>
+    <string name="visual_material_label">Materialeffekte</string>
+    <string name="visual_material_demo">Materialeffekt-Vorschau</string>
+    <string name="visual_level_off">Aus</string>
+    <string name="visual_level_less">Gering</string>
+    <string name="visual_level_balanced">Ausgewogen</string>
+    <string name="visual_level_more">Viel</string>
+    <string name="visual_level_extreme">Maximal</string>
+    <string name="visual_effects_hint">Visuelle Effekte bringen Flüssigglas und nichtlineare Animationen auf Hauptbildschirm, untere Leiste, Hintergründe und Startbildschirm-Widgets. Ab „Ausgewogen“ wird mehr Leistung verbraucht.</string>
     <string name="settings_quick_buttons">Schnellbuttons</string>
     <string name="quick_buttons_enable">Seitliche Schnellbuttons aktivieren</string>
     <string name="quick_buttons_left">Links</string>
@@ -131,7 +141,7 @@
     <string name="permission_required_list">Erforderlich: %1$s.</string>
     <string name="permission_optional_list">Optional: %1$s — eine Ablehnung deaktiviert nur die entsprechende Funktion.</string>
     <string name="permission_service_note">%1$s sind Berechtigungen für Systemdienste, werden bei der Installation automatisch gewährt und greifen nicht auf Kontakte, Fotos, Standort oder andere persönliche Daten zu.</string>
-    <string name="permission_privacy_note">Die App fordert weder INTERNET noch Schreibzugriff auf den Speicher an. Bibliotheksscan, Wiedergabe und Liedtextlesen erfolgen vollständig auf dem Gerät; es werden keine Daten übertragen und es sind keine Werbe- oder Analysekomponenten enthalten.</string>
+    <string name="permission_privacy_note">Die App fordert nur die Berechtigungen an, die für Wiedergabe, Liedtexte und Steuerung nötig sind. Bibliotheksscan, Wiedergabe und Liedtextlesen erfolgen auf dem Gerät; diese Version nutzt kein Netzwerk, überträgt keine Daten und enthält keine Werbe- oder Analysekomponenten.</string>
     <string name="permission_revoke_note">Sie können diese Berechtigungen jederzeit in den Systemeinstellungen widerrufen. Wenn der Musikzugriff widerrufen wird, ist die Bibliothek leer, die App öffnet sich aber weiterhin normal.</string>
     <string name="settings_restored">Standardeinstellungen wiederhergestellt</string>
     <string name="shortcuts_title">Schnellzugriff per Langdruck</string>
@@ -241,6 +251,7 @@
     <string name="action_play">Wiedergabe</string>
     <string name="action_more">Weitere Aktionen</string>
     <string name="action_search">Suchen</string>
+    <string name="action_multi_select">Auswählen</string>
     <string name="action_sort">Sortieren</string>
     <string name="action_grid_view">Rasteransicht</string>
     <string name="action_list_view">Listenansicht</string>
@@ -262,7 +273,7 @@
     <string name="album_songs">Titel</string>
     <string name="album_total_duration">Gesamtdauer</string>
     <string name="album_release_year">Erscheinungsjahr</string>
-    <string name="no_lyrics">Kein lokaler Liedtext</string>
+    <string name="no_lyrics">Kein Liedtext</string>
     <string name="no_playing_song">Kein Song</string>
     <string name="no_artist_name">Künstler</string>
     <string name="action_shuffle">Zufällige Wiedergabe</string>
@@ -284,6 +295,7 @@
     <string name="songinfo_title">Titel</string>
     <string name="songinfo_artist">Interpret</string>
     <string name="songinfo_album">Album</string>
+    <string name="songinfo_genre">Genre</string>
     <string name="songinfo_created">Hinzugefügt am</string>
     <string name="songinfo_duration">Dauer</string>
     <string name="songinfo_bitrate">Bitrate</string>
@@ -291,7 +303,6 @@
     <string name="songinfo_bit_depth">Bitcef</string>
     <string name="songinfo_size">Größe</string>
     <string name="songinfo_format">Format</string>
-    <string name="date_pattern">%1$d.%2$d.%3$d</string>
     <string name="permissions_title">Berechtigungen und Verwendung</string>
     <string name="permission_go_settings">Systemeinstellungen öffnen</string>
     <string name="permission_required"> (erforderlich)</string>
@@ -339,4 +350,58 @@
     <string name="reverse_off">Rückwärtsgabe aus</string>
     <string name="reverse_preparing">Rückwärtsgabe wird vorbereitet …</string>
     <string name="reverse_failed">Dieser Titel lässt sich nicht rückwärts abspielen: Codec nicht unterstützt</string>
+    <string name="sort_by_file_size">Dateigröße</string>
+    <string name="sort_by_duration">Dauer</string>
+    <string name="sort_by_play_count">Wiedergaben</string>
+    <string name="sort_by_custom">Benutzerdefiniert</string>
+    <string name="sort_ascending">Aufsteigend</string>
+    <string name="sort_descending">Absteigend</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Erscheinungsdatum</string>
+    <string name="more_actions_order_title">Reihenfolge „Weitere Aktionen“</string>
+    <string name="more_actions_order_hint">Menüsymbol rechts gedrückt halten zum Sortieren. Nach unten ziehen blendet den Eintrag aus ↓</string>
+    <string name="more_actions_order_all_shown">Alle Aktionen werden angezeigt</string>
+    <string name="more_actions_order_keep_one">Mindestens eine Aktion muss sichtbar bleiben, sonst wäre das Menü leer</string>
+    <string name="more_actions_order_footer">A-B-Schleife (bei Rückwärtswiedergabe) und „Aus dieser Liste entfernen“ erscheinen automatisch.</string>
+    <string name="artist_short">Interpret</string>
+    <string name="album_short">Album</string>
+    <string name="songinfo_edit_metadata">Metadaten bearbeiten</string>
+    <string name="edit_meta_scope_note">Nur Text-Tags und Cover lassen sich ändern</string>
+    <string name="edit_meta_unsupported">Dieses Format unterstützt das Schreiben von Tags nicht: %1$s</string>
+    <string name="edit_meta_cover">Cover</string>
+    <string name="edit_meta_cover_change">Cover ändern</string>
+    <string name="edit_meta_cover_clear">Cover entfernen</string>
+    <string name="edit_meta_readonly">Die folgenden Angaben ergeben sich aus der Audiokodierung und sind nicht änderbar</string>
+    <string name="edit_meta_save">Speichern</string>
+    <string name="edit_meta_saving">Wird geschrieben…</string>
+    <string name="edit_meta_done">Metadaten gespeichert</string>
+    <string name="edit_meta_failed">Schreiben fehlgeschlagen: %1$s</string>
+    <string name="edit_meta_verify_failed">Prüfung fehlgeschlagen, die Originaldatei wurde nicht geändert</string>
+    <string name="edit_meta_year">Erscheinungsjahr</string>
+    <string name="edit_meta_year_invalid">Das Jahr muss 4-stellig sein</string>
+    <string name="edit_meta_cover_failed">Dieses Bild konnte nicht gelesen werden</string>
+    <string name="edit_meta_consent_needed">Zum Ändern dieser Datei ist eine Systemfreigabe nötig</string>
+
+    <!-- 额外权限申请与声明 -->
+    <string name="settings_extra_permissions">Zusätzliche Berechtigungen</string>
+    <string name="extra_network_title">Netzwerk</string>
+    <string name="extra_network_purpose">Stellt eine Internetverbindung her, um Metadaten abzugleichen und Liedtexte online zu suchen. Ist dies deaktiviert, arbeitet die App als reiner lokaler Player und alle Funktionen mit Internetzugriff entfallen.</string>
+    <string name="extra_all_files_title">Zugriff auf alle Dateien</string>
+    <string name="extra_all_files_purpose">Liest die Musikbibliothek und gleicht lokale Liedtexte ab. Ist dies deaktiviert, können keine Liedtexte angezeigt werden, und die Bibliothek greift auf die Berechtigung „Musik und Audio“ zurück.</string>
+    <string name="extra_permissions_note">Die Ablehnung dieser Berechtigungen schränkt die Grundfunktionen nicht ein.</string>
+    <string name="permission_group_network">Internetverbindung</string>
+    <string name="permission_purpose_network">Die App kann auf das Internet zugreifen (normale Berechtigung, ab Installation aktiv). Diese Version hat keine Online-Funktionen; ob tatsächlich verbunden wird, steuert der Schalter „Netzwerk“ auf der Seite für zusätzliche Berechtigungen.</string>
+    <string name="permission_group_motion">Gerätebewegung und -ausrichtung</string>
+    <string name="permission_purpose_motion">Erkennt Bewegungen des Geräts für die Geste „Gerät schütteln“; ohne diese Berechtigung löst die Geste nichts aus.</string>
+    <string name="extra_notification_purpose">Zeigt das Wiedergabefeld in der Systembenachrichtigung; ist dies deaktiviert, lässt sich die Wiedergabe nur in der App steuern.</string>
+    <string name="extra_motion_title">Gerätebewegung und -ausrichtung</string>
+    <string name="extra_motion_purpose">Legt fest, was die Geste „Gerät schütteln“ bewirkt; ist dies deaktiviert, löst Schütteln nichts aus.</string>
+    <string name="extra_permissions_start">Loslegen</string>
+    <string name="first_launch_welcome">Willkommen bei RainMusic</string>
+    <string name="first_launch_next">Weiter</string>
+    <string name="online_lyrics_coming">Online-Liedtextsuche ist geplant</string>
+    <string name="permission_group_all_files">Zugriff auf alle Dateien</string>
+    <string name="permission_purpose_all_files">Liest .lrc-Liedtextdateien neben den Audiodateien. Ohne diese Berechtigung sind Liedtexte nicht verfügbar.</string>
+
+    <string name="index_bar">Letter index</string>
 </resources>

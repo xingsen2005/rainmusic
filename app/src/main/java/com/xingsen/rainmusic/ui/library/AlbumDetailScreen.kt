@@ -42,9 +42,14 @@ import com.xingsen.rainmusic.data.model.Album
 import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.AppIcons
+import com.xingsen.rainmusic.ui.common.AppButton
+import com.xingsen.rainmusic.ui.common.GlassBackButton
+import com.xingsen.rainmusic.ui.common.AppButtonVariant
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.common.SongRow
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
@@ -68,30 +73,17 @@ fun AlbumDetailScreen(
     val albumSongs = remember(songs, album.id) {
         songs.filter { it.albumId == album.id }.sortedBy { it.track }
     }
-
-    LazyColumn(
+    TrackedLazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
     ) {
         item {
-            // 原型：白色圆形返回按钮（带轻微阴影），非裸图标
-            FloatingSurface(
-                modifier = Modifier
-                    .padding(start = Space.gutter, top = 4.dp)
-                    .size(Size.backButton)
-                    .clickable(onClick = onBack),
-                shape = CircleShape,
-                shadow = Elevation.card
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.back,
-                        contentDescription = stringResource(R.string.action_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(Size.iconSmall)
-                    )
-                }
-            }
+            // 原型：白色圆形返回按钮（带轻微阴影），非裸图标。
+            // 按压反馈 / 液态材质由 GlassBackButton 统一提供（资料库 4 页 + 设置页同一份实现）
+            GlassBackButton(
+                onClick = onBack,
+                modifier = Modifier.padding(start = Space.gutter, top = 4.dp)
+            )
         }
         item {
             // 封面与下方所有内容共用同一条 16dp 栅格：左缘对齐比"封面 48dp 内缩、文字 16dp"
@@ -141,57 +133,45 @@ fun AlbumDetailScreen(
                     .padding(horizontal = Space.gutter, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(Space.block)
             ) {
-                Button(
+                AppButton(
+                    text = stringResource(R.string.album_play_all),
+                    leadingIcon = AppIcons.play,
+                    variant = AppButtonVariant.Primary,
                     onClick = { if (albumSongs.isNotEmpty()) controller.play(albumSongs, 0) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(Size.buttonHeight),
-                    shape = RoundedCornerShape(Radius.button),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    contentPadding = PaddingValues(horizontal = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.play,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.album_play_all),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
-                }
-                OutlinedButton(
+                    modifier = Modifier.weight(1f)
+                )
+                AppButton(
+                    text = stringResource(R.string.play_mode_shuffle),
+                    leadingIcon = AppIcons.shuffle,
+                    variant = AppButtonVariant.Outlined,
                     onClick = {
                         if (albumSongs.isNotEmpty()) {
                             controller.play(albumSongs.shuffled(), 0)
                         }
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(Size.buttonHeight),
-                    shape = RoundedCornerShape(Radius.button),
-                    contentPadding = PaddingValues(horizontal = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.shuffle,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.play_mode_shuffle),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
-                }
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         item {
-            // 缺失的统计项直接不渲染，而不是显示一个占位破折号
+            // 三项固定显示（歌曲 / 总时长 / 发行时间）。发行时间优先用专辑聚合时带上的年份，
+            // 没有就退到专辑内任意一首歌的 YEAR 标签——同一张碟的曲目年份基本一致，
+            // 取第一首非 0 的值就够，不必为它单独扫一遍文件。
+            // 真的一年都读不到时显示 "—"：这一项是用户主动要求新增的，空着会让人以为界面没做完。
+            val releaseYear = remember(album.id, album.year, albumSongs) {
+                album.year.takeIf { it > 0 }
+                    ?: albumSongs.firstNotNullOfOrNull { it.year.takeIf { y -> y > 0 } }
+            }
+            val unknown = stringResource(R.string.value_unknown)
             val stats = buildList {
                 add(albumSongs.size.toString() to stringResource(R.string.album_songs))
-                if (album.totalDurationMs > 0) add(TimeFormatter.duration(album.totalDurationMs) to stringResource(R.string.album_total_duration))
-                if (album.year > 0) add(album.year.toString() to stringResource(R.string.album_release_year))
+                add(
+                    (if (album.totalDurationMs > 0) TimeFormatter.duration(album.totalDurationMs) else unknown)
+                        to stringResource(R.string.album_total_duration)
+                )
+                // 用户口径统一叫「发行时间」：原来这里叫「发行年份」，与歌曲信息里新增的
+                // 「发行时间」同一个值两个名字，看起来像两个不同的字段
+                add((releaseYear?.toString() ?: unknown) to stringResource(R.string.songinfo_release_year))
             }
             Row(
                 modifier = Modifier
@@ -204,7 +184,7 @@ fun AlbumDetailScreen(
                 stats.forEach { (value, label) -> StatText(value, label) }
             }
         }
-        itemsIndexed(albumSongs, key = { _, song -> song.id }) { index, song ->
+        itemsIndexed(albumSongs, key = { _, song -> song.id }, contentType = { _, _ -> 0 }) { index, song ->
             AlbumSongRow(
                 index = index + 1,
                 song = song,

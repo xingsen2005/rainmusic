@@ -1,6 +1,5 @@
 package com.xingsen.rainmusic.ui.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,16 +28,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.ui.common.AppSnackbar
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import kotlinx.coroutines.launch
 import com.xingsen.rainmusic.ui.theme.Elevation
-import com.xingsen.rainmusic.ui.common.GlassDialog
+import com.xingsen.rainmusic.ui.common.AppDialog
+import com.xingsen.rainmusic.ui.common.AppDialogAction
+import com.xingsen.rainmusic.ui.common.AppDialogRole
 
 /** 设置入口类型：可用项跳转，未实现项置灰并提示 */
 private sealed class SettingsEntry {
@@ -91,14 +93,14 @@ fun SettingsScreen(
     )
 
     Column(modifier = modifier.fillMaxSize()) {
-        SettingsTopBar(title = stringResource(R.string.settings_title), onBack = onBack)
+        SettingsTopBar(
+            title = stringResource(R.string.settings_title),
+            onBack = onBack
+        )
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                top = 4.dp,
-                bottom = LocalBottomInset.current + 8.dp
-            )
+            contentPadding = androidx.compose.foundation.layout.PaddingValues( top = 4.dp, bottom = LocalBottomInset.current + 8.dp )
         ) {
             item {
                 SettingsGroup {
@@ -106,7 +108,7 @@ fun SettingsScreen(
                         SettingsRow(
                             entry = entry,
                             onDisabledClick = {
-                                Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show()
+                                AppSnackbar.show(context, comingSoon)
                             }
                         )
                         if (index != groupOne.lastIndex) SettingsDivider()
@@ -144,25 +146,27 @@ fun SettingsScreen(
         }
     }
 
-    if (showRestoreDialog) {
-        GlassDialog(
+    // 一直组合、只翻 visible：关闭瞬间若被移除，退场动画跑不完
+    run {
+        AppDialog(
+            visible = showRestoreDialog,
             onDismissRequest = { showRestoreDialog = false },
-            title = { Text(stringResource(R.string.restore_default_title)) },
-            text = { Text(stringResource(R.string.restore_default_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRestoreDialog = false
+            title = stringResource(R.string.restore_default_title),
+            message = stringResource(R.string.restore_default_message),
+            actions = listOf(
+                AppDialogAction(stringResource(R.string.action_cancel), AppDialogRole.Cancel),
+                // 恢复默认会清掉用户所有设置：按标准稿用"灰底红字"的危险档，
+                // 不要主色实心——那是"推荐动作"的语气，与不可逆的后果相悖
+                AppDialogAction(
+                    label = stringResource(R.string.action_confirm),
+                    role = AppDialogRole.Destructive,
+                ) {
                     scope.launch {
                         settings.resetToDefaults()
-                        Toast.makeText(context, context.getString(R.string.settings_restored), Toast.LENGTH_SHORT).show()
+                        AppSnackbar.show(context, context.getString(R.string.settings_restored))
                     }
-                }) { Text(stringResource(R.string.action_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
+                },
+            )
         )
     }
 }

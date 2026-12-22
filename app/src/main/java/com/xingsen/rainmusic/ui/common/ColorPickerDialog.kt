@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -50,18 +49,19 @@ import com.xingsen.rainmusic.ui.theme.Radius
  * 十六进制输入是双向的：拖面板会刷新输入框；输入合法值会同步面板。
  * 输入非法时只标红、不覆盖面板状态，用户继续改不会把已选颜色弄丢。
  *
- * 容器走 [GlassDialog]（M3 `AlertDialog`）而非自绘 `Dialog`——这是 1.3 统一弹层时
- * 改的，原因很具体：自绘 `Dialog` + `usePlatformDefaultWidth = false` 时**系统不给
- * dim**，弹层背后的页面原样亮着，摸上去像一张浮在页面上的卡片而不是模态框。
- * `AlertDialog` 的窗口带 dim，且能顺带拿到与其余确认框一致的圆角与面色。
- * 代价是内容宽度被限制在对话框内（约屏宽 - 88dp），HSV 面板相应变窄，不影响操作。
+ * 容器走 [AppDialog]（与其余确认框同一套：圆角卡片 + 胶囊按钮 + 自绘遮罩），
+ * 内容放在它的 `content` 槽里——字号、圆角、按钮都由对话框给，这里只管
+ * HSV 面板 / 色相条 / 十六进制输入三块。内容宽度随卡片限制在 320dp 减两侧内边距，
+ * HSV 面板相应变窄，不影响操作。
  */
 @Composable
 fun ColorPickerDialog(
     title: String,
     initial: Color,
     onConfirm: (Color) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** 关闭动画要靠它：调用方别再用 `if (showX)` 包住整个弹窗 */
+    visible: Boolean = true
 ) {
     val startHsv = remember(initial) { initial.toHsvArray() }
     var hue by remember { mutableFloatStateOf(startHsv[0]) }
@@ -77,16 +77,13 @@ fun ColorPickerDialog(
         hexInvalid = false
     }
 
-    GlassDialog(
+    AppDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        text = {
+        title = title,
+        // 取色器是"选完才算数"的弹窗：点外面等同取消，而不是点了没反应
+        dismissOnOutsideTap = true,
+        content = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // 预览：色块 + 当前十六进制值
                 Row(
@@ -217,19 +214,15 @@ fun ColorPickerDialog(
                 )
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(Color.hsv(hue, saturation, value)) },
-                enabled = !hexInvalid
-            ) {
-                Text(stringResource(R.string.action_confirm))
-            }
-        }
+        actions = listOf(
+            // 取消只翻 visible：真正的关闭由 onDismissRequest 统一做，别调两次
+            AppDialogAction(stringResource(R.string.action_cancel), AppDialogRole.Cancel),
+            AppDialogAction(
+                label = stringResource(R.string.action_confirm),
+                role = AppDialogRole.Primary,
+                enabled = !hexInvalid,
+            ) { onConfirm(Color.hsv(hue, saturation, value)) },
+        )
     )
 }
 

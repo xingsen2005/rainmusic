@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,9 +33,12 @@ import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.EmptyState
+import com.xingsen.rainmusic.ui.common.GlassBackButton
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.common.SongRow
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
@@ -62,38 +66,27 @@ fun GenreDetailScreen(
 
     LaunchedEffect(genre.id) {
         songs = library.songsOfGenre(genre.id).sortedWith(
-            compareBy<Song> { SortKeyUtil.tierOf(it.title).ordinal }
-                .thenBy { SortKeyUtil.secondaryKey(it.title) }
-                .thenBy { it.title.lowercase() }
+            SortKeyUtil.byNameUsingSortKey(nameOf = { it.title }, sortKeyOf = { it.sortKey })
         )
         loaded = true
     }
 
-    val queue by controller.queue.collectAsStateWithLifecycle()
-    val playingId = queue.currentSong()?.id
-
-    LazyColumn(
+    val queueState = controller.queue.collectAsStateWithLifecycle()
+    // 只投影出 playingId / isPlaying：播放中 queue 每 500ms 更新（positionMs），
+    // 直接订阅整份快照会让整页 + 每行跟着重组（见 SongListScreen 同款注释）。
+    val playingIdState = remember { derivedStateOf { queueState.value.currentSong()?.id } }
+    val playingId = playingIdState.value
+    val audioPlayingState = remember { derivedStateOf { queueState.value.isPlaying } }
+    val audioPlaying = audioPlayingState.value
+    TrackedLazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
     ) {
         item {
-            FloatingSurface(
-                modifier = Modifier
-                    .padding(start = Space.gutter, top = 4.dp)
-                    .size(Size.backButton)
-                    .clickable(onClick = onBack),
-                shape = CircleShape,
-                shadow = Elevation.card
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.back,
-                        contentDescription = stringResource(R.string.action_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(Size.iconSmall)
-                    )
-                }
-            }
+            GlassBackButton(
+                onClick = onBack,
+                modifier = Modifier.padding(start = Space.gutter, top = 4.dp)
+            )
         }
         item {
             Column(
@@ -122,7 +115,7 @@ fun GenreDetailScreen(
                 )
             }
         }
-        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+        itemsIndexed(songs, key = { _, song -> song.id }, contentType = { _, _ -> 0 }) { index, song ->
             SongRow(
                 song = song,
                 onClick = {
@@ -132,7 +125,7 @@ fun GenreDetailScreen(
                 onMoreClick = { onSongMore(song) },
                 isPlaying = song.id == playingId,
                 // 暂停时跳动条要停：isPlaying 表示"当前是这一首"，不是"正在出声"
-                audioActive = queue.isPlaying,
+                audioActive = audioPlaying,
             )
         }
     }

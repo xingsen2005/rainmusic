@@ -3,7 +3,6 @@ package com.xingsen.rainmusic.ui.settings
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -37,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -46,14 +44,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.ui.common.AppSnackbar
 import com.xingsen.rainmusic.data.CustomFolder
 import com.xingsen.rainmusic.data.MediaSourceConfig
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.AppButton
+import com.xingsen.rainmusic.ui.common.AppButtonVariant
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.Radius
-import com.xingsen.rainmusic.ui.theme.SecondaryButtonBg
-import com.xingsen.rainmusic.ui.theme.SecondaryButtonBgDark
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
@@ -86,7 +86,7 @@ fun MediaSourceSettingsScreen(
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.settings_media_source), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp)
         ) {
@@ -201,11 +201,7 @@ fun MediaSourceSettingsScreen(
             onScanAll = {
                 scope.launch {
                     val count = onRescan()
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.media_source_scan_done, count),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    AppSnackbar.show(context, context.getString(R.string.media_source_scan_done, count))
                 }
             },
             onAddFolder = { picker.launch(null) }
@@ -235,21 +231,13 @@ private fun handlePickedFolder(
         }.isSuccess
 
         if (!granted) {
-            Toast.makeText(
-                context,
-                context.getString(R.string.media_source_permission_failed),
-                Toast.LENGTH_SHORT
-            ).show()
+            AppSnackbar.show(context, context.getString(R.string.media_source_permission_failed))
             return@launch
         }
 
         val treeUri = uri.toString()
         if (current.containsFolder(treeUri)) {
-            Toast.makeText(
-                context,
-                context.getString(R.string.media_source_folder_exists),
-                Toast.LENGTH_SHORT
-            ).show()
+            AppSnackbar.show(context, context.getString(R.string.media_source_folder_exists))
             return@launch
         }
 
@@ -259,11 +247,7 @@ private fun handlePickedFolder(
             path = CustomFolder.readablePath(treeUri)
         )
         settings.setCustomFolders(current.customFolders + folder)
-        Toast.makeText(
-            context,
-            context.getString(R.string.media_source_folder_added, folder.displayName),
-            Toast.LENGTH_SHORT
-        ).show()
+        AppSnackbar.show(context, context.getString(R.string.media_source_folder_added, folder.displayName))
     }
 }
 
@@ -431,58 +415,22 @@ private fun BottomActions(
                 bottom = LocalBottomInset.current + 12.dp
             )
     ) {
-        ActionButton(
+        AppButton(
             text = stringResource(R.string.media_source_scan_all),
-            primary = true,
+            variant = AppButtonVariant.Primary,
+            fillWidth = true,
             enabled = !scanning,
             onClick = onScanAll
         )
         Spacer(Modifier.height(12.dp))
-        ActionButton(
+        AppButton(
             text = stringResource(R.string.media_source_add_folder),
-            primary = false,
+            variant = AppButtonVariant.Secondary,
+            fillWidth = true,
             enabled = !scanning,
             onClick = onAddFolder
         )
     }
 }
 
-@Composable
-private fun ActionButton(
-    text: String,
-    primary: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    // 明暗判断走 surface 亮度而不是读设置：本页也可能被系统深色模式带进深色主题
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val container = when {
-        primary -> MaterialTheme.colorScheme.primary
-        isDark -> SecondaryButtonBgDark
-        else -> SecondaryButtonBg
-    }.let { if (enabled) it else it.copy(alpha = 0.5f) }
-    val contentColor = when {
-        primary -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.primary
-    }.let { if (enabled) it else it.copy(alpha = 0.6f) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(ACTION_HEIGHT)
-            .clip(RoundedCornerShape(Radius.button))
-            .background(container)
-            .clickable(enabled = enabled) { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            color = contentColor
-        )
-    }
-}
-
 private val ROW_HEIGHT = 64.dp
-private val ACTION_HEIGHT = 52.dp

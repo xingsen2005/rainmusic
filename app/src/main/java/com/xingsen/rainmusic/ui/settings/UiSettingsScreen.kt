@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -22,11 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,12 +36,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.rememberAppSheetState
 import com.xingsen.rainmusic.R
-import com.xingsen.rainmusic.data.AppLanguage
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.data.ThemeMode
 import com.xingsen.rainmusic.ui.AppIcons
+import com.xingsen.rainmusic.ui.common.AppSwitch
+import com.xingsen.rainmusic.ui.common.AppSwitchDefaults
 import com.xingsen.rainmusic.ui.common.ColorPickerDialog
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
@@ -73,6 +70,7 @@ import com.xingsen.rainmusic.ui.common.GlassSheet
  *
  * 分组顺序（第十三轮调整）：「语言 / 暗黑模式」→「高级视觉动效」独立成组 →
  * 歌词外观 → 歌词外观未来项 →「底栏排序 / 长按快捷菜单 / 快捷功能按钮」。
+ * 「高级视觉动效」已开放（第三十九轮），指向 [AdvancedVisualEffectsScreen]。
  * 「状态栏沉浸」已移除：本应用在 targetSdk 37 下由系统统一管理状态栏，
  * 应用层再放一个开关既做不到效果，也和系统的 edge-to-edge 行为打架。
  */
@@ -80,9 +78,12 @@ import com.xingsen.rainmusic.ui.common.GlassSheet
 fun UiSettingsScreen(
     settings: SettingsRepository,
     onBack: () -> Unit,
+    onOpenLanguage: () -> Unit,
+    onOpenVisualEffects: () -> Unit,
     onOpenQuickButtons: () -> Unit,
     onOpenShortcuts: () -> Unit,
     onOpenBottomBarOrder: () -> Unit,
+    onOpenMoreActionsOrder: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by settings.state.collectAsStateWithLifecycle(SettingsUiState())
@@ -90,15 +91,15 @@ fun UiSettingsScreen(
     // 与歌词页共用解析逻辑：默认值跟随主题时，这里显示的就是实际渲染色
     val lyricColors = rememberLyricColors(appearance)
     var showThemePicker by remember { mutableStateOf(false) }
-    var showLanguagePicker by remember { mutableStateOf(false) }
     var editingColor by remember { mutableStateOf<AppearanceColor?>(null) }
+    // 可见性与「正在编辑哪一项」分开：关闭动画期间 editingColor 若被置空，标题会先变成空字符串
+    var showColorPicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
 
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.settings_ui), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = LocalBottomInset.current + 8.dp)
         ) {
@@ -108,7 +109,7 @@ fun UiSettingsScreen(
                         label = stringResource(R.string.ui_language),
                         value = stringResource(state.language.labelRes),
                         enabled = true,
-                        onClick = { showLanguagePicker = true }
+                        onClick = onOpenLanguage
                     )
                     UiDivider()
                     UiRow(
@@ -127,10 +128,10 @@ fun UiSettingsScreen(
                 UiCard {
                     UiRow(
                         label = stringResource(R.string.ui_motion),
-                        enabled = false
+                        enabled = true,
+                        onClick = onOpenVisualEffects
                     )
                 }
-                UiHint(stringResource(R.string.ui_disabled_hint))
             }
 
             // 歌词外观：点击色值行打开取色器，描边开关与透明度直接落盘
@@ -139,19 +140,19 @@ fun UiSettingsScreen(
                     ColorSettingRow(
                         label = stringResource(R.string.personalize_theme_color),
                         color = Color(appearance.themeColor),
-                        onClick = { editingColor = AppearanceColor.THEME }
+                        onClick = { editingColor = AppearanceColor.THEME; showColorPicker = true }
                     )
                     UiDivider()
                     ColorSettingRow(
                         label = stringResource(R.string.personalize_uncovered_color),
                         color = lyricColors.uncovered,
-                        onClick = { editingColor = AppearanceColor.UNCOVERED }
+                        onClick = { editingColor = AppearanceColor.UNCOVERED; showColorPicker = true }
                     )
                     UiDivider()
                     ColorSettingRow(
                         label = stringResource(R.string.personalize_covered_color),
                         color = lyricColors.covered,
-                        onClick = { editingColor = AppearanceColor.COVERED }
+                        onClick = { editingColor = AppearanceColor.COVERED; showColorPicker = true }
                     )
                     UiDivider()
                     SwitchSettingRow(
@@ -163,7 +164,7 @@ fun UiSettingsScreen(
                     ColorSettingRow(
                         label = stringResource(R.string.personalize_stroke_color),
                         color = Color(appearance.strokeColor),
-                        onClick = { editingColor = AppearanceColor.STROKE }
+                        onClick = { editingColor = AppearanceColor.STROKE; showColorPicker = true }
                     )
                     UiDivider()
                     AlphaSettingRow(
@@ -176,11 +177,6 @@ fun UiSettingsScreen(
 
             item {
                 UiCard {
-                    DisabledSwitchRow(
-                        label = stringResource(R.string.personalize_lyric_3d),
-                        checked = true
-                    )
-                    UiDivider()
                     DisabledSwitchRow(
                         label = stringResource(R.string.personalize_album_bg),
                         checked = true
@@ -204,6 +200,12 @@ fun UiSettingsScreen(
                         label = stringResource(R.string.personalize_bottom_bar_order),
                         enabled = true,
                         onClick = onOpenBottomBarOrder
+                    )
+                    UiDivider()
+                    UiRow(
+                        label = stringResource(R.string.more_actions_order_title),
+                        enabled = true,
+                        onClick = onOpenMoreActionsOrder
                     )
                     UiDivider()
                     UiRow(
@@ -233,24 +235,6 @@ fun UiSettingsScreen(
         )
     }
 
-    if (showLanguagePicker) {
-        LanguagePicker(
-            selected = state.language,
-            onSelect = { language ->
-                showLanguagePicker = false
-                if (language == state.language) return@LanguagePicker
-                scope.launch {
-                    // 先落盘再重建：attachBaseContext 在重建时同步读取，必须已经能读到新值。
-                    // Toast、媒体通知等非 Compose 文案也依赖 Activity 的 Configuration，
-                    // 所以不能只覆盖 LocalContext——那样会出现"界面变了、通知还是旧语言"。
-                    settings.setLanguage(language)
-                    (context.findActivity())?.recreate()
-                }
-            },
-            onDismiss = { showLanguagePicker = false }
-        )
-    }
-
     editingColor?.let { target ->
         val current = when (target) {
             AppearanceColor.THEME -> Color(appearance.themeColor)
@@ -260,10 +244,11 @@ fun UiSettingsScreen(
             AppearanceColor.STROKE -> Color(appearance.strokeColor)
         }
         ColorPickerDialog(
+            visible = showColorPicker,
             title = stringResource(target.labelRes),
             initial = current,
             onConfirm = { picked ->
-                editingColor = null
+                showColorPicker = false
                 // Compose Color → ARGB Long：toArgb() 返回有符号 Int，必须清掉高位的符号扩展
                 val argb = picked.toArgb().toLong() and 0xFFFFFFFFL
                 scope.launch {
@@ -275,7 +260,7 @@ fun UiSettingsScreen(
                     }
                 }
             },
-            onDismiss = { editingColor = null }
+            onDismiss = { showColorPicker = false }
         )
     }
 }
@@ -287,14 +272,6 @@ private enum class AppearanceColor(@param:StringRes val labelRes: Int) {
     COVERED(R.string.personalize_covered_color),
     STROKE(R.string.personalize_stroke_color)
 }
-
-/** 从 Compose 的 Context 向上找到宿主 Activity（LocalContext 通常是 ContextThemeWrapper） */
-private tailrec fun android.content.Context.findActivity(): android.app.Activity? =
-    when (this) {
-        is android.app.Activity -> this
-        is android.content.ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }
 
 @Composable
 internal fun UiCard(content: @Composable () -> Unit) {
@@ -455,7 +432,7 @@ internal fun SwitchSettingRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = null)
+        AppSwitch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -514,16 +491,11 @@ private fun DisabledSwitchRow(label: String, checked: Boolean) {
             color = MaterialTheme.colorScheme.outline,
             modifier = Modifier.weight(1f)
         )
-        Switch(
+        AppSwitch(
             checked = checked,
             onCheckedChange = null,
             enabled = false,
-            colors = SwitchDefaults.colors(
-                disabledCheckedThumbColor = MaterialTheme.colorScheme.outline,
-                disabledCheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                disabledUncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                disabledUncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant
-            )
+            colors = AppSwitchDefaults.disabledColors()
         )
     }
 }
@@ -564,7 +536,7 @@ private fun ThemeModePicker(
     onSelect: (ThemeMode) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberAppSheetState()
 
     GlassSheet(
         onDismissRequest = onDismiss,
@@ -646,67 +618,3 @@ private fun ThemeOptionRow(label: String, selected: Boolean, onClick: () -> Unit
     }
 }
 
-/** 15 项语言选择：比外观多 5 倍条目，列表必须可滚动并留出最大高度，否则小屏会被顶出屏幕 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LanguagePicker(
-    selected: AppLanguage,
-    onSelect: (AppLanguage) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scrollState = rememberScrollState()
-
-    GlassSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .padding(bottom = 20.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(start = Space.gutter, end = Space.gutter, bottom = 10.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.ui_language),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.lang_pick),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-
-            FloatingSurface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Space.gutter),
-                shape = RoundedCornerShape(Radius.card),
-                shadow = Elevation.card
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    AppLanguage.entries.forEachIndexed { index, language ->
-                        ThemeOptionRow(
-                            label = stringResource(language.labelRes),
-                            selected = language == selected,
-                            onClick = { onSelect(language) }
-                        )
-                        if (index != AppLanguage.entries.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 16.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

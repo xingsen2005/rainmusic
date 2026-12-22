@@ -15,9 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.rememberAppSheetState
 import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.gesture.GestureAction
@@ -44,11 +44,14 @@ import com.xingsen.rainmusic.ui.theme.Elevation
 import com.xingsen.rainmusic.ui.common.GlassSheet
 
 /**
- * 手势控制设置页（原型：单张卡片 11 行，左标签 + 右当前动作 + 箭头）。
+ * 手势控制设置页（单张卡片 9 行，左标签 + 右当前动作 + 箭头）。
  *
  * 交互取舍：不做成每组一个开关，而是「一行一手势，点开选动作」——
- * 因为手势是"一个输入只能映射一个输出"的单选关系，用列表行比用 11 个下拉更省点击。
- * 生效范围写在卡片下方统一说明，而不是每行加副标题：11 行都加会把页面撑成两屏。
+ * 因为手势是"一个输入只能映射一个输出"的单选关系，用列表行比用 9 个下拉更省点击。
+ * 生效范围写在卡片下方统一说明，而不是每行加副标题：9 行都加会把页面撑成两屏。
+ *
+ * **左滑 / 右滑不在表内**：横滑是固定语义（播放页左滑进歌词页、歌词页右滑回播放页），
+ * 不进设置、不给动作选项。
  */
 @Composable
 fun GestureSettingsScreen(
@@ -63,7 +66,7 @@ fun GestureSettingsScreen(
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.settings_gesture), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = LocalBottomInset.current + 8.dp)
         ) {
@@ -182,7 +185,7 @@ private fun GestureActionPicker(
     onSelect: (GestureAction) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberAppSheetState()
     val options = gesture.availableActions()
 
     GlassSheet(

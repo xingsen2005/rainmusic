@@ -42,6 +42,8 @@ import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.common.EmptyState
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.common.TabHorizontalPadding
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.common.UnderlineTabs
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
@@ -91,6 +93,8 @@ fun StatsScreen(
     val artists by library.artists.collectAsStateWithLifecycle()
     // 流派排行要查 MediaStore 成员表，必须等流派扫描完才有东西可算
     val genres by library.genres.collectAsStateWithLifecycle()
+    // 流派清单懒加载（F-07c）：进入统计页时才扫，冷启动不占 IO
+    LaunchedEffect(Unit) { library.ensureGenresLoaded() }
     val counts by stats.playCounts.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     val mostPlayed = remember(songs, counts) {
@@ -250,11 +254,11 @@ private fun SongStatPage(
         StatHintPage(emptyText)
         return
     }
-    LazyColumn(
+    TrackedLazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
     ) {
-        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+        itemsIndexed(songs, key = { _, song -> song.id }, contentType = { _, _ -> 0 }) { index, song ->
             StatSongRow(
                 rank = index + 1,
                 song = song,
@@ -274,11 +278,11 @@ private fun TextStatPage(rows: List<StatText>, emptyText: String) {
         StatHintPage(emptyText)
         return
     }
-    LazyColumn(
+    TrackedLazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
     ) {
-        itemsIndexed(rows) { index, row ->
+        itemsIndexed(rows, key = { index, _ -> index }, contentType = { _, _ -> 0 }) { index, row ->
             StatTextRow(
                 rank = index + 1,
                 title = row.title,

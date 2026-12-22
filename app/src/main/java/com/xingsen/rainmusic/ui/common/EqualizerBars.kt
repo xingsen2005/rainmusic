@@ -21,9 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.ui.theme.Motion
+import com.xingsen.rainmusic.ui.theme.LocalEffectLevel
 import com.xingsen.rainmusic.ui.theme.LocalReduceMotion
 
 /**
@@ -51,13 +53,22 @@ fun EqualizerBars(
     active: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
+    // 跳动条是无限动画（低档位最该关的东西）：动画档位在"较少"及以下时画静止三条。
+    // 与 reduceMotion 分开判：较少档仍保留过渡动画，只是不要这类持续重绘的装饰。
+    val decorative = LocalEffectLevel.current.decorative
 
+    // T-RND-01（§9.3 第 3 条）：跳动条是无限动画，若直接画在整页 backdrop 的录制子树里，
+    // 每帧都会让整页那层离屏重新失效（整页重录 + 全屏纹理上传）。
+    // 挂一个自己的 graphicsLayer 把动画隔离在独立的小图层里：整页录制层只看到这张
+    // 小图层「纹理变了」，不再每帧重画整棵子树。外观与动画参数一个不改。
     Row(
-        modifier = modifier.height(height),
+        modifier = modifier
+            .height(height)
+            .graphicsLayer(),
         horizontalArrangement = Arrangement.spacedBy(barWidth * 0.8f),
         verticalAlignment = Alignment.Bottom
     ) {
-        if (reduceMotion || !active) {
+        if (reduceMotion || !decorative || !active) {
             // 静止态：中间高两边低，仍然读得出"这是播放指示"
             listOf(0.55f, 1f, 0.7f).forEach { fraction ->
                 Bar(fraction = fraction, color = color, barWidth = barWidth)

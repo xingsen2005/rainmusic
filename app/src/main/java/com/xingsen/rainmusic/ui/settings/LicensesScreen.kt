@@ -2,7 +2,6 @@ package com.xingsen.rainmusic.ui.settings
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,10 +29,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.ui.common.AppSnackbar
 import com.xingsen.rainmusic.data.LicenseLibrary
 import com.xingsen.rainmusic.data.LicensesRepository
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
@@ -56,7 +57,7 @@ fun LicensesScreen(
 
     fun openProject(lib: LicenseLibrary) {
         if (lib.projectUrl.isBlank()) {
-            Toast.makeText(context, R.string.license_no_project_url, Toast.LENGTH_SHORT).show()
+            AppSnackbar.show(context, R.string.license_no_project_url)
             return
         }
         val launched = runCatching {
@@ -66,19 +67,16 @@ fun LicensesScreen(
             )
         }.isSuccess
         if (!launched) {
-            Toast.makeText(context, R.string.license_no_browser, Toast.LENGTH_SHORT).show()
+            AppSnackbar.show(context, R.string.license_no_browser)
         }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.settings_licenses), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = 4.dp,
-                bottom = LocalBottomInset.current + 8.dp
-            )
+            contentPadding = PaddingValues( top = 4.dp, bottom = LocalBottomInset.current + 8.dp )
         ) {
             item {
                 FloatingSurface(

@@ -18,10 +18,14 @@ sealed class DetailScreen {
     object SettingsAbout : DetailScreen()
     object SettingsGesture : DetailScreen()
     object SettingsUi : DetailScreen()
+    /** 界面语言整页选择：从「界面设置」进入，右上角确认后落盘并重建 Activity */
+    object SettingsLanguage : DetailScreen()
+    object SettingsVisualEffects : DetailScreen()
     object SettingsMediaSource : DetailScreen()
     object SettingsQuickButtons : DetailScreen()
     object SettingsShortcuts : DetailScreen()
     object SettingsBottomBar : DetailScreen()
+    object SettingsMoreActions : DetailScreen()
     object SettingsAudio : DetailScreen()
 
     /**
@@ -34,8 +38,11 @@ sealed class DetailScreen {
     val hidesMiniPlayer: Boolean
         get() = this is SettingsPermissions || this is SettingsLicenses ||
             this is SettingsAbout || this is SettingsGesture ||
-            this is SettingsUi || this is SettingsQuickButtons ||
+            this is SettingsUi || this is SettingsLanguage ||
+            this is SettingsVisualEffects ||
+            this is SettingsQuickButtons ||
             this is SettingsShortcuts || this is SettingsBottomBar ||
+            this is SettingsMoreActions ||
             this is SettingsAudio || this is SettingsMediaSource ||
             this is Equalizer
 }

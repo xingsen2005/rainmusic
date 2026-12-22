@@ -38,6 +38,7 @@
     <string name="restore_default_title">既定の設定に戻す</string>
     <string name="restore_default_message">テーマや並び順などの設定を既定値に戻します。お気に入りと音楽ファイルは削除されません。</string>
     <string name="action_confirm">OK</string>
+    <string name="action_language_confirm">確認</string>
     <string name="action_cancel">キャンセル</string>
     <string name="action_selected">選択済み</string>
     <string name="about_version">バージョン：%1$s</string>
@@ -50,8 +51,7 @@
     <string name="license_no_browser">ウェブページを開けるアプリがありません</string>
     <string name="gesture_swipe_up">上スワイプ</string>
     <string name="gesture_swipe_down">下スワイプ</string>
-    <string name="gesture_swipe_left">左スワイプ</string>
-    <string name="gesture_swipe_right">右スワイプ</string>
+    <string name="gesture_two_finger_swipe_down">2本指で下スワイプ</string>
     <string name="gesture_tap_cover">アルバムアートをタップ</string>
     <string name="gesture_double_tap_top">上部エリアをダブルタップ</string>
     <string name="gesture_long_press_progress">再生バーを長押し</string>
@@ -68,6 +68,7 @@
     <string name="gesture_action_scroll_top">リストの先頭へ</string>
     <string name="gesture_action_fine_seek">ミリ秒単位で調整</string>
     <string name="gesture_action_random_next">ランダムで次の曲</string>
+    <string name="gesture_action_multi_select">複数選択</string>
     <string name="gesture_action_none">何もしない</string>
     <string name="gesture_pick_action">アクションを選択</string>
     <string name="gesture_scope_player">他のジェスチャーは再生画面のみで有効です</string>
@@ -90,6 +91,15 @@
     <string name="theme_mode_pick">表示モードを選択</string>
     <string name="ui_motion">高度な視覚効果</string>
     <string name="ui_disabled_hint">グレー表示の機能は今後のバージョンで公開されます</string>
+    <string name="visual_animation_label">アニメーション効果</string>
+    <string name="visual_material_label">マテリアル効果</string>
+    <string name="visual_material_demo">マテリアル効果のプレビュー</string>
+    <string name="visual_level_off">オフ</string>
+    <string name="visual_level_less">少なめ</string>
+    <string name="visual_level_balanced">バランス</string>
+    <string name="visual_level_more">多め</string>
+    <string name="visual_level_extreme">最大</string>
+    <string name="visual_effects_hint">視覚エフェクトを有効にすると、メイン画面・下部バー・背景・ホーム画面ウィジェットなどでリキッドグラスと非線形アニメーションを使用します。「バランス」以上はより多くの性能を消費します。</string>
     <string name="settings_quick_buttons">クイックボタン</string>
     <string name="quick_buttons_enable">サイドクイックボタンを有効にする</string>
     <string name="quick_buttons_left">左</string>
@@ -131,7 +141,7 @@
     <string name="permission_required_list">必須権限：%1$s。</string>
     <string name="permission_optional_list">任意権限：%1$s。拒否しても該当機能のみ利用できなくなります。</string>
     <string name="permission_service_note">「%1$s」はシステムサービス権限で、インストール時に自動付与され、連絡先・写真・位置情報などの個人データにはアクセスしません。</string>
-    <string name="permission_privacy_note">このアプリは INTERNET（ネットワークアクセス）やストレージ書き込み権限を申請しません。ライブラリのスキャン、再生、歌詞の読み取りはすべて端末内で行われ、データのアップロードや広告・分析コンポーネントはありません。</string>
+    <string name="permission_privacy_note">このアプリは再生、歌詞表示、再生操作に必要な権限のみを申請します。ライブラリのスキャン、再生、歌詞の読み取りはすべて端末内で行われ、このバージョンはネットワークを使用せず、データの送信や広告・分析コンポーネントもありません。</string>
     <string name="permission_revoke_note">これらの権限はシステム設定からいつでも取り消せます。「音楽とオーディオ」を取り消すとライブラリは空になりますが、アプリ自体は normally 起動できます。</string>
     <string name="settings_restored">既定値に戻しました</string>
     <string name="shortcuts_title">長押しショートカット</string>
@@ -241,6 +251,7 @@
     <string name="action_play">再生</string>
     <string name="action_more">その他の操作</string>
     <string name="action_search">検索</string>
+    <string name="action_multi_select">複数選択</string>
     <string name="action_sort">並べ替え</string>
     <string name="action_grid_view">グリッド表示</string>
     <string name="action_list_view">リスト表示</string>
@@ -262,7 +273,7 @@
     <string name="album_songs">曲</string>
     <string name="album_total_duration">合計時間</string>
     <string name="album_release_year">発売年</string>
-    <string name="no_lyrics">ローカル歌詞がありません</string>
+    <string name="no_lyrics">歌詞がありません</string>
     <string name="no_playing_song">曲がありません</string>
     <string name="no_artist_name">アーティスト</string>
     <string name="action_shuffle">シャッフル</string>
@@ -284,6 +295,7 @@
     <string name="songinfo_title">タイトル</string>
     <string name="songinfo_artist">アーティスト</string>
     <string name="songinfo_album">アルバム</string>
+    <string name="songinfo_genre">ジャンル</string>
     <string name="songinfo_created">追加日</string>
     <string name="songinfo_duration">長さ</string>
     <string name="songinfo_bitrate">ビットレート</string>
@@ -291,7 +303,6 @@
     <string name="songinfo_bit_depth">ビット深度</string>
     <string name="songinfo_size">サイズ</string>
     <string name="songinfo_format">形式</string>
-    <string name="date_pattern">%1$d年%2$d月%3$d日</string>
     <string name="permissions_title">権限の申請と使用状況</string>
     <string name="permission_go_settings">システム設定を開く</string>
     <string name="permission_required">（必須）</string>
@@ -339,4 +350,58 @@
     <string name="reverse_off">逆再生オフ</string>
     <string name="reverse_preparing">逆再生を準備しています…</string>
     <string name="reverse_failed">この曲は逆再生できません（非対応のコーデック）</string>
+    <string name="sort_by_file_size">ファイルサイズ</string>
+    <string name="sort_by_duration">長さ</string>
+    <string name="sort_by_play_count">再生回数</string>
+    <string name="sort_by_custom">カスタム</string>
+    <string name="sort_ascending">昇順</string>
+    <string name="sort_descending">降順</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">発売日</string>
+    <string name="more_actions_order_title">その他の操作の並び順</string>
+    <string name="more_actions_order_hint">右側のメニューアイコンを押したまま並べ替えできます。下にドラッグすると非表示になります ↓</string>
+    <string name="more_actions_order_all_shown">すべての項目を表示中</string>
+    <string name="more_actions_order_keep_one">少なくとも 1 項目は残してください。すべて非表示にすると空のメニューになります</string>
+    <string name="more_actions_order_footer">逆再生時の A-B リピート、自建リストの「このリストから削除」は再生状態で自動的に表示されます。</string>
+    <string name="artist_short">アーティスト</string>
+    <string name="album_short">アルバム</string>
+    <string name="songinfo_edit_metadata">メタデータを編集</string>
+    <string name="edit_meta_scope_note">変更できるのはテキストタグとカバー画像のみです</string>
+    <string name="edit_meta_unsupported">この形式はタグの書き戻しに対応していません：%1$s</string>
+    <string name="edit_meta_cover">カバー</string>
+    <string name="edit_meta_cover_change">カバーを変更</string>
+    <string name="edit_meta_cover_clear">カバーを削除</string>
+    <string name="edit_meta_readonly">以下は音声のエンコードで決まるため変更できません</string>
+    <string name="edit_meta_save">保存</string>
+    <string name="edit_meta_saving">書き込み中…</string>
+    <string name="edit_meta_done">メタデータを保存しました</string>
+    <string name="edit_meta_failed">書き込みに失敗しました：%1$s</string>
+    <string name="edit_meta_verify_failed">書き込みの検証に失敗しました。元のファイルは変更されていません</string>
+    <string name="edit_meta_year">リリース年</string>
+    <string name="edit_meta_year_invalid">年は 4 桁の数字で入力してください</string>
+    <string name="edit_meta_cover_failed">この画像を読み込めません</string>
+    <string name="edit_meta_consent_needed">このファイルを変更するにはシステムの許可が必要です</string>
+
+    <!-- 额外权限申请与声明 -->
+    <string name="settings_extra_permissions">追加の権限の申請と宣言</string>
+    <string name="extra_network_title">ネットワーク</string>
+    <string name="extra_network_purpose">インターネットに接続し、メタデータの照合や歌詞のオンライン検索を行います。無効にすると純粋なローカルプレーヤーとして動作し、インターネットを必要とする機能はすべて使用できなくなります。</string>
+    <string name="extra_all_files_title">すべてのファイルへのアクセス</string>
+    <string name="extra_all_files_purpose">音楽ライブラリを読み取り、ローカル歌詞を照合します。無効にすると歌詞を表示できず、音楽ライブラリの読み取りは「音楽とオーディオ」権限に戻ります。</string>
+    <string name="extra_permissions_note">これらの権限を拒否しても基本機能は使用できなくなります。</string>
+    <string name="permission_group_network">インターネット接続</string>
+    <string name="permission_purpose_network">アプリはインターネットに接続できます（正常な権限のためインストール時に有効）。このバージョンにオンライン機能はなく、実際に接続するかは「追加の権限の申請と宣言」の「ネットワーク」スイッチで決まります。</string>
+    <string name="permission_group_motion">デバイスの動作と向き</string>
+    <string name="permission_purpose_motion">「端末を振る」ジェスチャーのために端末の動きを検出します。権限がない場合、このジェスチャーは何も実行しません。</string>
+    <string name="extra_notification_purpose">システムの通知領域に再生パネルを表示します。無効にすると、再生の操作はアプリ内からのみ可能になります。</string>
+    <string name="extra_motion_title">デバイスの動作と向き</string>
+    <string name="extra_motion_purpose">「端末を振る」ジェスチャーの動作を定義します。無効にすると、振っても何も実行されません。</string>
+    <string name="extra_permissions_start">はじめる</string>
+    <string name="first_launch_welcome">RainMusic へようこそ</string>
+    <string name="first_launch_next">次へ</string>
+    <string name="online_lyrics_coming">歌詞のオンライン検索は今後対応予定です</string>
+    <string name="permission_group_all_files">すべてのファイルへのアクセス</string>
+    <string name="permission_purpose_all_files">音声ファイルと同じフォルダにある .lrc 歌詞ファイルを読み取ります。権限がない場合、歌詞は利用できません。</string>
+
+    <string name="index_bar">Letter index</string>
 </resources>

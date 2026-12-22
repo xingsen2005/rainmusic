@@ -51,6 +51,19 @@
     <string name="restore_default_title">恢复至默认设置</string>
     <string name="restore_default_message">将把主题、排序等设置项恢复为默认值，不会删除收藏与音乐文件。</string>
     <string name="action_confirm">确定</string>
+    <string name="action_language_confirm">确认</string>
+    <!-- 语言选择页右上角按钮：文案跟随当前选中项，显示「该语言的确认写法」。
+         这些是各语言里固定的一个词，不是待翻译文案，故 translatable=false 只放默认 values。 -->
+    <string name="lang_confirm_zh_cn" translatable="false">确认</string>
+    <string name="lang_confirm_zh_tw" translatable="false">確認</string>
+    <string name="lang_confirm_en" translatable="false">Confirm</string>
+    <string name="lang_confirm_ja" translatable="false">確認</string>
+    <string name="lang_confirm_ko" translatable="false">확인</string>
+    <string name="lang_confirm_fr" translatable="false">Confirmer</string>
+    <string name="lang_confirm_de" translatable="false">Bestätigen</string>
+    <string name="lang_confirm_es" translatable="false">Confirmar</string>
+    <string name="lang_confirm_pt" translatable="false">Confirmar</string>
+    <string name="lang_confirm_ru" translatable="false">Подтвердить</string>
     <string name="action_cancel">取消</string>
     <string name="action_selected">已选择</string>
     <string name="about_version">版本号：%1$s</string>
@@ -65,8 +78,7 @@
     <!-- 手势控制 -->
     <string name="gesture_swipe_up">上滑</string>
     <string name="gesture_swipe_down">下滑</string>
-    <string name="gesture_swipe_left">左滑</string>
-    <string name="gesture_swipe_right">右滑</string>
+    <string name="gesture_two_finger_swipe_down">双指下滑</string>
     <string name="gesture_tap_cover">点击专辑封面</string>
     <string name="gesture_double_tap_top">双击顶部区域</string>
     <string name="gesture_long_press_progress">长按播放进度条</string>
@@ -84,6 +96,7 @@
     <string name="gesture_action_scroll_top">返回列表顶部</string>
     <string name="gesture_action_fine_seek">毫秒级调整</string>
     <string name="gesture_action_random_next">随机下一曲</string>
+    <string name="gesture_action_multi_select">多选</string>
     <string name="gesture_action_none">什么都不做</string>
 
     <string name="gesture_pick_action">选择动作</string>
@@ -127,6 +140,15 @@
     <string name="theme_mode_pick">选择显示外观</string>
     <string name="ui_motion">高级视觉动效</string>
     <string name="ui_disabled_hint">灰色条目的功能将在后续版本开放</string>
+    <string name="visual_animation_label">动画效果</string>
+    <string name="visual_material_label">材质效果</string>
+    <string name="visual_material_demo">材质效果演示</string>
+    <string name="visual_level_off">关闭</string>
+    <string name="visual_level_less">较少</string>
+    <string name="visual_level_balanced">均衡</string>
+    <string name="visual_level_more">较多</string>
+    <string name="visual_level_extreme">极致</string>
+    <string name="visual_effects_hint">启用视觉动效将会在主界面、底栏、背景、桌面小部件等 UI 中使用液态玻璃和非线性动画。均衡及以上的档位会消耗更多性能。</string>
 
     <!-- 侧边快捷功能按钮 -->
     <string name="settings_quick_buttons">快捷功能按钮</string>
@@ -197,6 +219,7 @@
     <string name="action_play">播放</string>
     <string name="action_more">更多操作</string>
     <string name="action_search">搜索</string>
+    <string name="action_multi_select">多选</string>
     <string name="action_sort">排序</string>
     <string name="sort_by_title">标题</string>
     <string name="sort_by_album">专辑</string>
@@ -229,7 +252,11 @@
     <string name="album_songs">歌曲</string>
     <string name="album_total_duration">总时长</string>
     <string name="album_release_year">发行年份</string>
-    <string name="no_lyrics">暂无本地歌词</string>
+    <string name="no_lyrics">暂无歌词</string>
+    <string name="lyrics_loading">歌词加载中…</string>
+    <string name="lyrics_load_failed">歌词读取失败</string>
+    <string name="lyrics_bad_format">歌词格式无法识别</string>
+    <string name="action_retry">重试</string>
     <string name="no_playing_song">暂无歌曲</string>
     <string name="no_artist_name">艺术家</string>
     <string name="action_shuffle">随机播放</string>
@@ -251,6 +278,7 @@
     <string name="songinfo_title">标题</string>
     <string name="songinfo_artist">艺术家</string>
     <string name="songinfo_album">专辑</string>
+    <string name="songinfo_genre">流派</string>
     <string name="songinfo_created">创建时间</string>
     <string name="songinfo_duration">时长</string>
     <string name="songinfo_bitrate">比特率</string>
@@ -258,7 +286,6 @@
     <string name="songinfo_bit_depth">位深</string>
     <string name="songinfo_size">大小</string>
     <string name="songinfo_format">格式</string>
-    <string name="date_pattern">%1$d 年 %2$d 月 %3$d 日</string>
     <string name="permissions_title">权限申请与使用情况说明</string>
     <string name="permission_go_settings">前往系统设置</string>
     <string name="permission_required">（必须）</string>
@@ -283,7 +310,7 @@
     <string name="permission_required_list">其中必须权限：%1$s。</string>
     <string name="permission_optional_list">可选权限：%1$s，拒绝后仅对应功能不可用。</string>
     <string name="permission_service_note">「%1$s」属于系统服务权限，安装后自动授予，不会访问通讯录、相册、位置等任何个人数据。</string>
-    <string name="permission_privacy_note">应用未申请 INTERNET（网络访问）与存储写入权限，扫描媒体库、播放、读取歌词全部在本机完成，不会上传任何数据，也不含联网广告与统计组件。</string>
+    <string name="permission_privacy_note">应用只申请播放音乐、显示歌词与播放控制所需的权限；媒体库扫描、播放与歌词读取全部在本机完成，本版本不联网、不上传任何数据，也不含广告与统计组件。</string>
     <string name="permission_revoke_note">可随时在系统设置中撤回上述权限；撤回「音乐与音频」后媒体库将为空，但应用本身仍可正常打开。</string>
     <string name="settings_restored">已恢复默认设置</string>
     <string name="shortcuts_title">长按快捷菜单</string>
@@ -369,4 +396,58 @@
     <string name="reverse_off">已关闭倒放</string>
     <string name="reverse_preparing">正在准备倒放…</string>
     <string name="reverse_failed">无法倒放这首歌：编码不支持</string>
+    <string name="sort_by_file_size">文件大小</string>
+    <string name="sort_by_duration">时长</string>
+    <string name="sort_by_play_count">播放次数</string>
+    <string name="sort_by_custom">自定义</string>
+    <string name="sort_ascending">升序</string>
+    <string name="sort_descending">降序</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">发行时间</string>
+    <string name="more_actions_order_title">更多操作排序</string>
+    <string name="more_actions_order_hint">按住右侧菜单图标可拖动排序；拖到下方即从「更多操作」里隐藏 ↓</string>
+    <string name="more_actions_order_all_shown">所有菜单项都在展示</string>
+    <string name="more_actions_order_keep_one">至少要保留一项，否则「更多操作」会是一个空弹窗</string>
+    <string name="more_actions_order_footer">倒放时的 A-B 循环、自建列表里的「从该列表中移除」由播放状态自动出现，不受这里控制。</string>
+    <string name="artist_short">艺术家</string>
+    <string name="album_short">专辑</string>
+    <string name="songinfo_edit_metadata">编辑元数据</string>
+    <string name="edit_meta_scope_note">仅可修改文字标签与封面</string>
+    <string name="edit_meta_unsupported">该格式暂不支持写回标签：%1$s</string>
+    <string name="edit_meta_cover">封面</string>
+    <string name="edit_meta_cover_change">更换封面</string>
+    <string name="edit_meta_cover_clear">清除封面</string>
+    <string name="edit_meta_readonly">以下信息由音频编码决定，不可修改</string>
+    <string name="edit_meta_save">保存</string>
+    <string name="edit_meta_saving">正在写入…</string>
+    <string name="edit_meta_done">元数据已写入</string>
+    <string name="edit_meta_failed">写入失败：%1$s</string>
+    <string name="edit_meta_verify_failed">写入校验未通过，原文件未被修改</string>
+    <string name="edit_meta_year">发行年份</string>
+    <string name="edit_meta_year_invalid">年份需为 4 位数字</string>
+    <string name="edit_meta_cover_failed">无法读取该图片</string>
+    <string name="edit_meta_consent_needed">需要系统授权才能修改该文件</string>
+
+    <!-- 额外权限申请与声明 -->
+    <string name="settings_extra_permissions">额外权限申请与声明</string>
+    <string name="extra_network_title">网络</string>
+    <string name="extra_network_purpose">连接互联网，在线匹配元数据、搜索歌词；禁用此权限，将作为纯本地播放器使用，任何需要连接互联网的功能都将不可用。</string>
+    <string name="extra_all_files_title">访问所有文件</string>
+    <string name="extra_all_files_purpose">读取音乐列表、匹配本地歌词；禁用此权限，将无法显示歌词；且读取音乐列表会退回至使用“读取音乐和音频”权限。</string>
+    <string name="extra_permissions_note">拒绝以上权限不会导致基本功能不可用。</string>
+    <string name="permission_group_network">连接互联网</string>
+    <string name="permission_purpose_network">应用具备联网能力（普通权限，安装即生效）。本版本不含在线功能；是否真的联网由「额外权限申请与声明」里的「网络」开关决定。</string>
+    <string name="permission_group_motion">获取设备动作与方向</string>
+    <string name="permission_purpose_motion">识别设备的运动状态，用于「摇晃手机」手势；未授予时该手势不会触发任何功能。</string>
+    <string name="extra_notification_purpose">在系统通知栏显示播放控制面板；禁用该权限将只能在应用中控制音乐的播放。</string>
+    <string name="extra_motion_title">获取设备动作与方向</string>
+    <string name="extra_motion_purpose">定义“摇晃手机”手势的功能；禁用该权限将导致“摇晃手机”的手势无法触发任何功能。</string>
+    <string name="extra_permissions_start">开始使用</string>
+    <string name="first_launch_welcome">欢迎使用雨滴音乐</string>
+    <string name="first_launch_next">下一步</string>
+    <string name="online_lyrics_coming">在线搜索歌词功能正在规划中</string>
+    <string name="permission_group_all_files">访问所有文件</string>
+    <string name="permission_purpose_all_files">读取音频同目录下的同名 .lrc 歌词文件；未授予时歌词功能不可用。</string>
+
+    <string name="index_bar">字母索引</string>
 </resources>

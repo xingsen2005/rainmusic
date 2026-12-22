@@ -15,10 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,11 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.rememberAppSheetState
 import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.data.QuickAction
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.ui.AppIcons
+import com.xingsen.rainmusic.ui.common.AppSwitch
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.theme.Radius
@@ -66,7 +66,7 @@ fun QuickButtonSettingsScreen(
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.settings_quick_buttons), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = LocalBottomInset.current + 8.dp)
         ) {
@@ -121,7 +121,7 @@ fun QuickButtonSettingsScreen(
         QuickActionPicker(
             title = stringResource(if (left) R.string.quick_buttons_left else R.string.quick_buttons_right),
             selected = selected,
-            options = QuickAction.entries.filter { it != taken },
+            options = QuickAction.entries.filter { it.selectableInQuickButton && it != taken },
             onSelect = { action ->
                 editingLeft = null
                 scope.launch { settings.setQuickAction(left, action) }
@@ -147,7 +147,7 @@ private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        AppSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -212,7 +212,7 @@ private fun QuickActionPicker(
     onSelect: (QuickAction) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberAppSheetState()
 
     GlassSheet(
         onDismissRequest = onDismiss,

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,8 @@ fun GenreListScreen(
 ) {
     val genres by library.genres.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    // 流派清单改为进入本页时再扫（F-07c），不再占冷启动路径
+    LaunchedEffect(Unit) { library.ensureGenresLoaded() }
 
     // genre.id → 已排好序的歌曲。用 Long 作键而不是下标：流派集合会随扫描变化
     val songsByGenre = remember { mutableStateMapOf<Long, List<Song>>() }
@@ -87,9 +90,7 @@ fun GenreListScreen(
                 scope.launch {
                     songsByGenre[genre.id] = library.songsOfGenre(genre.id)
                         .sortedWith(
-                            compareBy<Song> { SortKeyUtil.tierOf(it.title).ordinal }
-                                .thenBy { SortKeyUtil.secondaryKey(it.title) }
-                                .thenBy { it.title.lowercase() }
+                            SortKeyUtil.byNameUsingSortKey(nameOf = { it.title }, sortKeyOf = { it.sortKey })
                         )
                     loading[genre.id] = false
                 }
@@ -134,8 +135,12 @@ fun GenreListScreen(
             modifier = Modifier.padding(horizontal = Space.gutter - TabHorizontalPadding)
         )
 
-        val queue by controller.queue.collectAsStateWithLifecycle()
-        val playingId = queue.currentSong()?.id
+        val queueState = controller.queue.collectAsStateWithLifecycle()
+        // 只投影出 playingId / isPlaying，避免 500ms 的 positionMs 更新驱动整页重组
+        val playingIdState = remember { derivedStateOf { queueState.value.currentSong()?.id } }
+        val playingId = playingIdState.value
+        val audioPlayingState = remember { derivedStateOf { queueState.value.isPlaying } }
+        val audioPlaying = audioPlayingState.value
 
         HorizontalPager(
             state = pagerState,
@@ -158,7 +163,7 @@ fun GenreListScreen(
                         bottom = LocalBottomInset.current + 8.dp
                     )
                 ) {
-                    itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                    itemsIndexed(songs, key = { _, song -> song.id }, contentType = { _, _ -> 0 }) { index, song ->
                         SongRow(
                             song = song,
                             onClick = {
@@ -168,7 +173,7 @@ fun GenreListScreen(
                             },
                             onMoreClick = { onSongMore(song) },
                             isPlaying = song.id == playingId,
-                            audioActive = queue.isPlaying
+                            audioActive = audioPlaying
                         )
                     }
                 }

@@ -21,11 +21,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as GeometrySize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.xingsen.rainmusic.ui.common.agsl.AgslPrograms
+import com.xingsen.rainmusic.ui.common.agsl.agslBrushPass
+import com.xingsen.rainmusic.ui.theme.LocalEffectLevel
 import com.xingsen.rainmusic.ui.theme.Motion
 import com.xingsen.rainmusic.ui.theme.Size
 
@@ -76,6 +80,14 @@ fun RnSliderTrack(
     val active = if (enabled) activeColor else inactiveColor
     val inactive = if (enabled) inactiveColor else inactiveColor.copy(alpha = 0.06f)
 
+    // 已填充段的材质：API 33+ 且装饰动效开着时走 shader（一点纵向明暗，让 8dp 的轨道
+    // 像一根有厚度的玻璃棒）；低版本 / 关档位 / 禁用态一律走原来的纯色。
+    // 画刷每次绘制新建一个：`ShaderBrush` 按**创建时的尺寸**缓存 shader，复用同一个实例
+    // 在尺寸不变时会跳过 `createShader`，颜色和明暗就改不动了。
+    val sheenPass = remember { agslBrushPass(AgslPrograms.SliderFill) }?.takeIf { pass ->
+        enabled && pass.available && LocalEffectLevel.current.decorative
+    }
+
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -96,12 +108,36 @@ fun RnSliderTrack(
         )
         // 已填充段
         if (clamped > 0f) {
-            drawRoundRect(
-                color = active,
-                topLeft = Offset(startX, centerY - trackPx / 2f),
-                size = GeometrySize(usable * clamped, trackPx),
-                cornerRadius = radius
-            )
+            val fillSize = GeometrySize(usable * clamped, trackPx)
+            val fillTopLeft = Offset(startX, centerY - trackPx / 2f)
+            val brush = if (sheenPass != null) {
+                // 尺寸显式给：createShader 收到的是画布尺寸，不是这个 8dp 的矩形
+                sheenPass.brush(fillSize.width, fillSize.height) { shader ->
+                    shader.setFloatUniform("uColor", active.red, active.green, active.blue, active.alpha)
+                    // 拖动时轨道变粗、明暗跟着变强，读起来像被手指压亮了一块
+                    shader.setFloatUniform("uSheen", if (dragging) 1f else 0.7f)
+                }
+            } else {
+                null
+            }
+            if (brush != null) {
+                // 画在 (0,0)：shader 只认矩形局部坐标，见 AgslBrushPass 的坐标说明
+                translate(fillTopLeft.x, fillTopLeft.y) {
+                    drawRoundRect(
+                        brush = brush,
+                        topLeft = Offset.Zero,
+                        size = fillSize,
+                        cornerRadius = radius
+                    )
+                }
+            } else {
+                drawRoundRect(
+                    color = active,
+                    topLeft = fillTopLeft,
+                    size = fillSize,
+                    cornerRadius = radius
+                )
+            }
         }
         val thumbX = startX + usable * clamped
         // 推子投影：白心在浅色底上会糊掉，靠这一圈非常淡的暗色把它托起来

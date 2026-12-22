@@ -1,5 +1,6 @@
 package com.xingsen.rainmusic.ui.library
 
+import androidx.compose.runtime.derivedStateOf
 import com.xingsen.rainmusic.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,9 +42,11 @@ import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.FloatingSurface
+import com.xingsen.rainmusic.ui.common.GlassBackButton
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.common.SongRow
 import com.xingsen.rainmusic.ui.common.TabHorizontalPadding
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.common.UnderlineTabs
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
@@ -82,14 +85,15 @@ fun ArtistDetailScreen(
     }
     val artistSongs = remember(songs, artist.id) {
         songs.filter { it.artistId == artist.id }
-            .sortedWith(
-                compareBy<Song> { SortKeyUtil.tierOf(it.title).ordinal }
-                    .thenBy { SortKeyUtil.secondaryKey(it.title) }
-                    .thenBy { it.title.lowercase() }
-            )
+            .sortedWith(SortKeyUtil.byNameUsingSortKey(nameOf = { it.title }, sortKeyOf = { it.sortKey }))
     }
-    val queue by controller.queue.collectAsStateWithLifecycle()
-    val playingId = queue.currentSong()?.id
+    val queueState = controller.queue.collectAsStateWithLifecycle()
+    // 只投影出 playingId / isPlaying：播放中 queue 每 500ms 更新（positionMs），
+    // 直接订阅整份快照会让整页 + 每行跟着重组（见 SongListScreen 同款注释）。
+    val playingIdState = remember { derivedStateOf { queueState.value.currentSong()?.id } }
+    val playingId = playingIdState.value
+    val audioPlayingState = remember { derivedStateOf { queueState.value.isPlaying } }
+    val audioPlaying = audioPlayingState.value
 
     // 没有专辑时不留一个永远空白的标签页
     val tabTitles = remember(artistAlbums.isEmpty()) {
@@ -103,23 +107,10 @@ fun ArtistDetailScreen(
     val scope = rememberCoroutineScope()
 
     Column(modifier = modifier.fillMaxSize()) {
-        FloatingSurface(
-            modifier = Modifier
-                .padding(start = Space.gutter, top = 4.dp)
-                .size(Size.backButton)
-                .clickable(onClick = onBack),
-            shape = CircleShape,
-            shadow = Elevation.card
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = AppIcons.back,
-                    contentDescription = stringResource(R.string.action_back),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(Size.iconNormal)
-                )
-            }
-        }
+        GlassBackButton(
+            onClick = onBack,
+            modifier = Modifier.padding(start = Space.gutter, top = 4.dp)
+        )
 
         // 头像 + 右侧名字与统计：横向排布比"居中头像 + 居中名字"更省纵向空间，
         // 也让名字能占满剩余宽度（长乐队名不会被挤成两行居中）。
@@ -178,34 +169,23 @@ fun ArtistDetailScreen(
                 .weight(1f),
             beyondViewportPageCount = 1
         ) { page ->
+            // 两个 tab 各自一个独立滚动状态，由公共组件负责 TrackScroll（滚动降档信号）
             when (page) {
-                0 -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = 4.dp,
-                        bottom = LocalBottomInset.current + 8.dp
-                    )
-                ) {
-                    itemsIndexed(artistSongs, key = { _, song -> song.id }) { index, song ->
+                0 -> TrackedLazyColumn(Modifier.fillMaxSize()) {
+                    itemsIndexed(artistSongs, key = { _, song -> song.id }, contentType = { _, _ -> 0 }) { index, song ->
                         SongRow(
                             song = song,
                             onClick = { controller.play(artistSongs, index) },
                             onMoreClick = { onSongMore(song) },
                             isPlaying = song.id == playingId,
                             // 暂停时跳动条要停：isPlaying 表示"当前是这一首"，不是"正在出声"
-                            audioActive = queue.isPlaying,
+                            audioActive = audioPlaying,
                         )
                     }
                 }
 
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = 4.dp,
-                        bottom = LocalBottomInset.current + 8.dp
-                    )
-                ) {
-                    items(artistAlbums, key = { it.id }) { album ->
+                else -> TrackedLazyColumn(Modifier.fillMaxSize()) {
+                    items(artistAlbums, key = { it.id }, contentType = { 1 }) { album ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -1,9 +1,12 @@
 package com.xingsen.rainmusic.ui.common
 
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
+import com.xingsen.rainmusic.ui.theme.LocalReduceMotion
 import com.xingsen.rainmusic.ui.theme.Motion
 
 /**
@@ -21,7 +24,12 @@ import com.xingsen.rainmusic.ui.theme.Motion
  * 末尾的行要等 12 秒才动，那不是动效是故障。
  */
 @Composable
-fun LazyItemScope.animateListItem(index: Int): Modifier {
+fun LazyItemScope.animateListItem(index: Int, animated: Boolean = true): Modifier {
+    // animated = false：三个 spec 全关，等于"这一帧不算动画"。
+    // 用在"刚从别的 Tab 切回来"的第一帧——Tab 切换会重建组合，列表项算"首次出现"，
+    // 于是 animateItem 的淡入会把当屏所有行重播一次（用户看到的就是"切回来列表闪了一下"）。
+    // 注意不能传 snap()：snap 仍然是一次动画，`null` 才是"不参与动画"。
+    if (!animated) return Modifier.animateItem(null, null, null)
     val stagger = index.coerceAtMost(8) * Motion.staggerMillis
     return Modifier.animateItem(
         fadeInSpec = Motion.standard<Float>(stagger),
@@ -38,3 +46,21 @@ fun LazyItemScope.animateListItem(): Modifier = Modifier.animateItem(
     placementSpec = Motion.standard<IntOffset>(),
     fadeOutSpec = Motion.exit<Float>()
 )
+
+/**
+ * 拖拽重排时"其它行让位"的位移规格：固定 180ms，且**不带错峰**。
+ *
+ * 不复用 [animateListItem] 有两个原因：
+ * 1. 让位必须是 180ms（需求指定）。`Motion.standard` 是 240ms，长按拖拽时每一格都比手指慢半拍；
+ * 2. 错峰在这里有害——手指往下推，下面的行应该**立刻**一起让开，
+ *    逐行延迟会让人误以为列表卡了。
+ *
+ * 淡入淡出也不给：重排只是位置变化，行本身没进出。
+ */
+@Composable
+fun LazyItemScope.animateReorderItem(): Modifier =
+    Modifier.animateItem(
+        fadeInSpec = null,
+        placementSpec = Motion.scaled(180, easing = Motion.Curve.emphasized),
+        fadeOutSpec = null
+    )

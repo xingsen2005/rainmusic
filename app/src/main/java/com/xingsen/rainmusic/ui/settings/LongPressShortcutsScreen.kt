@@ -20,8 +20,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,8 +42,10 @@ import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.data.SettingsRepository
 import com.xingsen.rainmusic.data.SettingsUiState
 import com.xingsen.rainmusic.data.ShortcutAction
+import com.xingsen.rainmusic.ui.common.AppSwitch
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
@@ -117,7 +117,7 @@ fun LongPressShortcutsScreen(
             onBack = onBack
         )
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = LocalBottomInset.current + 8.dp)
         ) {
@@ -140,7 +140,7 @@ fun LongPressShortcutsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         // 交给整行的 clickable 统一处理：Switch 自己再响应一次会连写两遍
-                        Switch(checked = config.enabled, onCheckedChange = null)
+                        AppSwitch(checked = config.enabled, onCheckedChange = null)
                     }
                 }
             }

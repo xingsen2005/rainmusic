@@ -1,5 +1,6 @@
 package com.xingsen.rainmusic.ui.common
 
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -29,12 +30,18 @@ import com.xingsen.rainmusic.ui.theme.Motion
 @Composable
 fun Modifier.pressScale(
     pressedScale: Float = 0.98f,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    /**
+     * 用哪条弹簧。默认 [Motion.spring]（刚度 700 / ζ0.55，按钮手感）；
+     * 液态玻璃的三处（底栏 Tab / 迷你条 / 返回键）传 [Motion.liquidSpring]（256 / 0.60）——
+     * 大块面用 700 会"抖一下"，读不出"被按软了"。
+     */
+    spec: FiniteAnimationSpec<Float> = Motion.spring()
 ): Modifier {
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) pressedScale else 1f,
-        animationSpec = Motion.spring(),
+        animationSpec = spec,
         label = "pressScale"
     )
 

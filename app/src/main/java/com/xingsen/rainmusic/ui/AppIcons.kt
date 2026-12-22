@@ -14,10 +14,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
@@ -47,6 +49,8 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Person
@@ -135,10 +139,21 @@ object AppIcons {
     val search = Icons.Filled.Search
     val emptySearch = Icons.Outlined.SearchOff
     val close = Icons.Filled.Close
+    /** 进入多选：清单+勾。不用复选框——复选框在列表页会被读成"这一行可勾选" */
+    val multiSelect = Icons.Filled.Checklist
     val check = Icons.Filled.Check
     val add = Icons.Filled.Add
     /** 定位到当前播放曲目：准星造型，比"向下箭头"更能表达"跳到这一首" */
     val locate = Icons.Filled.MyLocation
+
+    /**
+     * 编辑元数据：带横线的便签，明确是"改文字内容"。
+     * 用 Filled.Edit 会与"重命名"混为一谈（本应用没有重命名，但不能让用户以为有）。
+     */
+    val editNote = Icons.Outlined.EditNote
+
+    val image = Icons.Outlined.Image
+    val imageClear = Icons.Filled.HideImage
 
     // ---------- 设置页 ----------
     val back = Icons.AutoMirrored.Filled.ArrowBack

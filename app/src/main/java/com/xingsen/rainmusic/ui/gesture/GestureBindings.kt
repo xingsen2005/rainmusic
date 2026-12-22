@@ -46,6 +46,8 @@ fun runGestureAction(
         // 精细拖动由进度条自身实现（需要按下点与相对位移），这里不重复处理
         GestureAction.FINE_SEEK -> Unit
         GestureAction.RANDOM_NEXT -> controller.playRandomNext()
+        // 多选只有列表页有这个能力，由列表页自己监听手势并处理，这里不重复执行
+        GestureAction.MULTI_SELECT -> Unit
         GestureAction.NONE -> Unit
     }
 }

@@ -145,4 +145,10 @@ object Space {
 
     /** 卡片内部块间距 */
     val block = 12.dp
+
+    /** 对话框内边距 */
+    val dialog = 24.dp
+
+    /** 对话框两侧留白：卡片宽 = min(屏宽, 560dp) − 2×这个值（原先是硬编码的 44dp） */
+    val dialogGutter = 44.dp
 }

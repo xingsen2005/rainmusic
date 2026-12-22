@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,6 +31,7 @@ import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.animateListItem
 import com.xingsen.rainmusic.ui.common.EmptyState
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
+import com.xingsen.rainmusic.ui.common.TrackScroll
 import com.xingsen.rainmusic.ui.common.SongRow
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.viewmodel.LibraryViewModel
@@ -56,8 +58,15 @@ fun HiddenSongsScreen(
     }
 
     val listState = rememberLazyListState()
-    val queue by controller.queue.collectAsStateWithLifecycle()
-    val playingId = queue.currentSong()?.id
+    // 把滚动方向与速度报给底栏（压缩 / 高光），见 ScrollSignal
+    TrackScroll(listState)
+    val queueState = controller.queue.collectAsStateWithLifecycle()
+    // 只投影出 playingId / isPlaying：播放中 queue 每 500ms 更新（positionMs），
+    // 直接订阅整份快照会让整页 + 每行跟着重组（见 SongListScreen 同款注释）。
+    val playingIdState = remember { derivedStateOf { queueState.value.currentSong()?.id } }
+    val playingId = playingIdState.value
+    val audioPlayingState = remember { derivedStateOf { queueState.value.isPlaying } }
+    val audioPlaying = audioPlayingState.value
     val scope = rememberCoroutineScope()
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -106,7 +115,7 @@ fun HiddenSongsScreen(
                     bottom = LocalBottomInset.current + 8.dp
                 )
             ) {
-                itemsIndexed(list, key = { _, song -> song.id }) { index, song ->
+                itemsIndexed(list, key = { _, song -> song.id }, contentType = { _, _ -> 0 }) { index, song ->
                     SongRow(
                         modifier = animateListItem(index),
                         song = song,
@@ -114,7 +123,7 @@ fun HiddenSongsScreen(
                         onMoreClick = { onSongMore(song) },
                         isPlaying = song.id == playingId,
                         // 暂停时跳动条要停：isPlaying 表示"当前是这一首"，不是"正在出声"
-                        audioActive = queue.isPlaying,
+                        audioActive = audioPlaying,
                     )
                 }
             }

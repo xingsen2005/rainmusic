@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.data.ExtraPermissions
 
 /**
  * 权限条目定义。
@@ -54,12 +55,36 @@ object PermissionRegistry {
             required = true,
             maxSdk = Build.VERSION_CODES.S_V2
         ),
+        // 「访问所有文件」不是运行时弹窗权限：走系统单独一页开关（Android 11+），
+        // 所以不放进 runtimePermissions，页面上也不给「申请」按钮，只显示状态。
+        PermissionDefinition(
+            name = Manifest.permission.MANAGE_EXTERNAL_STORAGE,
+            titleRes = R.string.permission_group_all_files,
+            purposeRes = R.string.permission_purpose_all_files,
+            required = false,
+            minSdk = Build.VERSION_CODES.R
+        ),
+        // 「连接互联网」是普通权限（装完即生效），页面只用来如实交代"应用具备联网能力"：
+        // 是否真的联网由声明页的「网络」开关决定，所以列成可选。
+        PermissionDefinition(
+            name = Manifest.permission.INTERNET,
+            titleRes = R.string.permission_group_network,
+            purposeRes = R.string.permission_purpose_network,
+            required = false
+        ),
         PermissionDefinition(
             name = Manifest.permission.POST_NOTIFICATIONS,
             titleRes = R.string.permission_group_notification,
             purposeRes = R.string.permission_purpose_notification,
             required = false,
             minSdk = Build.VERSION_CODES.TIRAMISU
+        ),
+        PermissionDefinition(
+            name = Manifest.permission.ACTIVITY_RECOGNITION,
+            titleRes = R.string.permission_group_motion,
+            purposeRes = R.string.permission_purpose_motion,
+            required = false,
+            minSdk = Build.VERSION_CODES.Q
         ),
         PermissionDefinition(
             name = Manifest.permission.FOREGROUND_SERVICE,
@@ -91,7 +116,8 @@ object PermissionRegistry {
     private val runtimePermissions = setOf(
         Manifest.permission.READ_MEDIA_AUDIO,
         Manifest.permission.READ_EXTERNAL_STORAGE,
-        Manifest.permission.POST_NOTIFICATIONS
+        Manifest.permission.POST_NOTIFICATIONS,
+        Manifest.permission.ACTIVITY_RECOGNITION
     )
 
     /**
@@ -148,8 +174,19 @@ object PermissionRegistry {
         definitions.firstOrNull { !it.matchBySuffix && it.name == name }
             ?: definitions.firstOrNull { it.matchBySuffix && name.endsWith(it.name) }
 
+    /**
+     * 实时授权状态。
+     *
+     * 「访问所有文件」不能走 `checkSelfPermission`：它不是运行时权限，永远返回 DENIED，
+     * 页面上就会和真实行为打架（歌词能显示，却写着"未允许"）。它的开关在系统单独一页，
+     * 状态只能问 `Environment.isExternalStorageManager()`。
+     */
     fun isGranted(context: Context, permission: String): Boolean =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        if (permission == Manifest.permission.MANAGE_EXTERNAL_STORAGE) {
+            ExtraPermissions.hasAllFilesAccess()
+        } else {
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        }
 
     /** 未配置文案时，尝试用系统为该权限提供的描述 */
     private fun fallbackPurpose(context: Context, permission: String): String = runCatching {

@@ -3,7 +3,7 @@ package com.xingsen.rainmusic.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
-import android.widget.Toast
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -12,6 +12,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.ui.common.AppSnackbar
 import com.xingsen.rainmusic.data.AudioConfig
 import com.xingsen.rainmusic.data.PlayMode
 import com.xingsen.rainmusic.data.PlayStatsRepository
@@ -22,12 +23,15 @@ import com.xingsen.rainmusic.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -43,7 +47,7 @@ class PlaybackController(private val context: Context) {
     val queue: StateFlow<QueueState> = _queue.asStateFlow()
 
     /** 只用来读写"播放模式"这一项偏好；DataStore 是进程内单例，多实例不会冲突 */
-    private val settings = SettingsRepository(context)
+    private val settings = SettingsRepository.get(context)
 
     /** 「上次听到哪儿」：冷启动恢复位置用 */
     private val memory = PlaybackMemoryRepository(context)
@@ -94,8 +98,61 @@ class PlaybackController(private val context: Context) {
      */
     private val pendingActions = mutableListOf<() -> Unit>()
     private var localSongs: List<Song> = emptyList()
-    private val scope = CoroutineScope(Dispatchers.Main)
+
+    /**
+     * 连接建立前用户点的歌（列表点击 / 快捷方式等）。
+     *
+     * 以前 `play()` 在 `controller == null` 时直接静默 return：服务端把 session 构建挪到
+     * 后台后，连接可能晚几百毫秒（甚至首次失败要重连），这段时间里点的歌**完全没有反应**。
+     * 现在先把请求记下来，`connect()` 成功后立刻补执行。
+     */
+    private data class PendingPlay(val songs: List<Song>, val startIndex: Int, val listId: String?)
+
+    /** 连接建立前收到的冷启动恢复请求（与 [PendingPlay] 分开：用户点歌优先于恢复） */
+    private data class PendingRestore(
+        val songs: List<Song>,
+        val startIndex: Int,
+        val positionMs: Long,
+        val listId: String?
+    )
+
+    private var pendingPlay: PendingPlay? = null
+    private var pendingRestore: PendingRestore? = null
+
+    /**
+     * 连接重试状态。
+     *
+     * Media3 的 `MediaController` 连接失败后**不会自动重试**；服务端在 session 建好前
+     * `onGetSession` 会返回 null（不能阻塞主线程等待），所以这里必须自己带退避重连。
+     * [connectGeneration] 用来丢弃 release() 之后才回来的旧连接回调。
+     */
+    private var reconnectJob: Job? = null
+    private var reconnectAttempts = 0
+    private var connectGeneration = 0
+
+
+    /**
+     * [localSongs] 的 id → 下标索引。
+     *
+     * `publish()` 每 500ms 被心跳调用一次，原先用 `indexOfFirst` 线性扫全队列；
+     * 队列有变动时重建这份 Map，之后每次查当前曲目下标都是 O(1)。
+     */
+    private val localIndexById = HashMap<Long, Int>()
+
+    private fun setLocalSongs(songs: List<Song>) {
+        localSongs = songs
+        localIndexById.clear()
+        for (i in songs.indices) localIndexById.putIfAbsent(songs[i].id, i)
+    }
+
+    /**
+     * SupervisorJob 子协程：单个任务失败不会拖垮其它任务；
+     * 整个 scope 在 [release] 时取消，避免 Activity 重建后残留的心跳/写盘协程泄漏。
+     */
+    private var scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var progressJob: Job? = null
+    private var settingsJob: Job? = null
+    private var heartbeatJob: Job? = null
 
     /** 静音状态。Player 的 volume 会随服务存活，所以连接时按实际音量回填，避免标志位过期 */
     private var muted = false
@@ -212,10 +269,11 @@ class PlaybackController(private val context: Context) {
         }
     }
 
-    init {
+    /** 常驻任务：音频设置监听 + 心跳落盘（绑定在 [scope] 上，release 时随 scope 一起取消） */
+    private fun bindScope() {
         // 音频设置变化要立刻反映到音量上：改「音量均衡」开关不该等下一首歌才生效。
         // 输出后端与采样率由 MusicService 自己监听（需要重建播放器），这里不掺和。
-        scope.launch {
+        settingsJob = scope.launch {
             settings.state.collect { state ->
                 val previous = audioConfig
                 audioConfig = state.audio
@@ -233,7 +291,7 @@ class PlaybackController(private val context: Context) {
 
         // 心跳落盘：一首歌连放十几分钟不会产生任何播放器事件，
         // 只靠事件驱动的防抖保存，被杀进程时会退回到这首歌开头
-        scope.launch {
+        heartbeatJob = scope.launch {
             while (true) {
                 delay(MEMORY_HEARTBEAT_MS)
                 val c = controller ?: continue
@@ -243,6 +301,10 @@ class PlaybackController(private val context: Context) {
                 activeListId?.let { memory.saveLastSongFor(it, songId) }
             }
         }
+    }
+
+    init {
+        bindScope()
     }
 
     // ---------- 音量：ReplayGain × 淡入淡出 × 静音 ----------
@@ -263,7 +325,7 @@ class PlaybackController(private val context: Context) {
     /** 读取当前歌曲的 ReplayGain 并换算成线性增益；无标签或关闭时归 1 */
     private fun refreshReplayGain() {
         val mediaId = controller?.currentMediaItem?.mediaId?.toLongOrNull() ?: return
-        val song = localSongs.firstOrNull { it.id == mediaId } ?: return
+        val song = localIndexById[mediaId]?.let { localSongs.getOrNull(it) } ?: return
         if (!audioConfig.replayGainEnabled) {
             gainLinear = 1f
             applyVolume()
@@ -362,17 +424,29 @@ class PlaybackController(private val context: Context) {
 
     /** 建立与服务的连接。应在 Activity 生命周期中调用一次。 */
     fun connect() {
-        if (controllerFuture != null) return
+        if (controller != null || controllerFuture != null) return
+        val generation = ++connectGeneration
         val sessionToken = SessionToken(
             context,
             ComponentName(context, MusicService::class.java)
         )
         val future = MediaController.Builder(context, sessionToken).buildAsync()
+        // 先记下 future 再挂 listener：listener 在 directExecutor 上可能同步回调，
+        // 反过来的话赋值会把回调里清理好的 null 又写回成非空，之后再也重连不了
+        controllerFuture = future
         future.addListener(
             {
+                if (generation != connectGeneration) {
+                    // 已经 release() 或开始了新一轮连接：丢弃这次结果
+                    if (controllerFuture === future) controllerFuture = null
+                    runCatching { MediaController.releaseFuture(future) }
+                    return@addListener
+                }
                 try {
                     val mediaController = future.get()
+                    controllerFuture = null
                     controller = mediaController
+                    reconnectAttempts = 0
                     mediaController.addListener(listener)
                     // 进程重建后服务里的 Player 可能仍是静音状态，按实际音量回填标志位
                     muted = mediaController.volume == 0f
@@ -381,17 +455,74 @@ class PlaybackController(private val context: Context) {
                     publish()
                     restorePlayMode()
                     refreshReplayGain()
-                    // 队列就绪后再执行冷启动时排队的快捷动作
-                    val queued = pendingActions.toList()
-                    pendingActions.clear()
-                    queued.forEach { runCatching { it() } }
-                } catch (_: Exception) {
-                    // 服务尚未就绪或未授权：UI 显示空态，不阻断应用启动
+                    // 连接期间排队的动作与点歌请求，连上后按顺序补执行
+                    dispatchPendingWork()
+                } catch (e: Exception) {
+                    // 服务端 session 还没建好（onGetSession 返回 null）时这里会失败：
+                    // 不能静默吞掉，也不能就此放弃——带退避重连，等 session 就绪自然接上。
+                    Log.w(
+                        TAG,
+                        "连接 MediaSession 失败（第 ${reconnectAttempts + 1} 次尝试），稍后重试",
+                        e
+                    )
+                    if (controllerFuture === future) controllerFuture = null
+                    runCatching { MediaController.releaseFuture(future) }
+                    scheduleReconnect()
                 }
             },
             MoreExecutors.directExecutor()
         )
-        controllerFuture = future
+    }
+
+    /** 连接成功后把连接期间排队的请求补执行：先快捷动作，再点歌，最后冷启动恢复 */
+    private fun dispatchPendingWork() {
+        val queued = pendingActions.toList()
+        pendingActions.clear()
+        queued.forEach { runCatching { it() } }
+
+        val playRequest = pendingPlay
+        pendingPlay = null
+        if (playRequest != null) {
+            play(playRequest.songs, playRequest.startIndex, playRequest.listId)
+            pendingRestore = null
+            return
+        }
+        val restoreRequest = pendingRestore
+        pendingRestore = null
+        if (restoreRequest != null) {
+            restore(
+                restoreRequest.songs,
+                restoreRequest.startIndex,
+                restoreRequest.positionMs,
+                restoreRequest.listId
+            )
+        }
+    }
+
+    /** 连接失败后按退避节奏重连；[MAX_CONNECT_ATTEMPTS] 次仍失败就停下，等用户点歌时再唤醒 */
+    private fun scheduleReconnect() {
+        if (controller != null) return
+        if (reconnectAttempts >= MAX_CONNECT_ATTEMPTS) {
+            Log.w(TAG, "MediaSession 连续 $MAX_CONNECT_ATTEMPTS 次连接失败，等待下次播放操作再重连")
+            return
+        }
+        reconnectAttempts++
+        val waitMs = (CONNECT_RETRY_BASE_MS * reconnectAttempts).coerceAtMost(CONNECT_RETRY_MAX_MS)
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch {
+            delay(waitMs)
+            reconnectJob = null
+            connect()
+        }
+    }
+
+    /** 立即发起一次连接（有请求在途时不动；退避等待中则取消等待马上连） */
+    private fun connectIfNeeded() {
+        if (controller != null || controllerFuture != null) return
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectAttempts = 0
+        connect()
     }
 
     /** 从 DataStore 恢复上次的播放模式（只在用户还没手动改过时生效） */
@@ -409,9 +540,39 @@ class PlaybackController(private val context: Context) {
 
     /** 断开连接（Activity 销毁时调用） */
     fun release() {
+        // 先断开播放器，再取消所有协程：心跳/设置监听/防抖写盘/淡入淡出/A-B 循环都挂在 scope 上
         progressJob?.cancel()
         progressJob = null
         pendingActions.clear()
+        pendingPlay = null
+        pendingRestore = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectAttempts = 0
+        // 让还在路上的连接回调作废（release 之后不应该再重连）
+        connectGeneration++
+        memoryJob?.cancel()
+        memoryJob = null
+        lastListSaveJob?.cancel()
+        lastListSaveJob = null
+        volumeJob?.cancel()
+        volumeJob = null
+        abJob?.cancel()
+        abJob = null
+        abLooping = false
+        pendingMediaBuild?.cancel()
+        pendingMediaBuild = null
+        queueToken++
+        // T-MEM-03：整个 scope 也要取消——否则挂在 scope 上的常驻任务（settingsJob 的
+        // `settings.state.collect`、heartbeatJob 的 while(true)、release 期间新 launch 的协程）
+        // 永远不会结束，Activity 重建一次就多泄漏一份。cancel 后再换一个新 scope 供 connect 复用。
+        scope.cancel()
+        scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        settingsJob?.cancel()
+        settingsJob = null
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        bindScope()
         controller?.removeListener(listener)
         controller = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -450,20 +611,54 @@ class PlaybackController(private val context: Context) {
      * 传 null 表示队列与任何列表无关（桌面快捷方式、搜索结果等），此时不做按列表记忆。
      */
     fun play(songs: List<Song>, startIndex: Int, listId: String?) {
-        localSongs = songs
+        setLocalSongs(songs)
         activeListId = listId
-        val mediaController = controller ?: return
-        mediaController.setMediaItems(songs.map(MediaItemMapper::toMediaItem), startIndex, 0L)
-        mediaController.prepare()
-        if (audioConfig.fadeOnPause && !muted) {
-            fadeFactor = 0f
-            applyVolume()
+        val mediaController = controller
+        if (mediaController == null) {
+            // 连接还没建立（服务还在后台建 session / 正在退避重连）：把这次点歌记下来并
+            // 立刻重连，连上后补执行。以前这里 `?: return` 静默丢弃 —— 用户看到的就是
+            // "点了歌没反应"。
+            pendingPlay = PendingPlay(songs, startIndex, listId)
+            connectIfNeeded()
+            Log.d(TAG, "play() 时 MediaController 尚未就绪，已排队等连接后执行（songs=${songs.size}）")
+            return
         }
-        mediaController.play()
-        if (audioConfig.fadeOnPause && !muted) animateFadeTo(1f, AudioConfig.FADE_MS)
-        refreshReplayGain()
-        publish()
+        pendingPlay = null
+        val safeStart = startIndex.coerceIn(0, (songs.size - 1).coerceAtLeast(0))
+        // 队列整份替换（全库可能几千首）挪到后台线程构造 MediaItem 列表，
+        // 回主线程再 setMediaItems/play；避免点歌时主线程卡一下。
+        // 若后台构造期间又有新的 play() 发起，旧的这次直接作废。
+        val token = ++queueToken
+        pendingMediaBuild?.cancel()
+        pendingMediaBuild = scope.launch {
+            val items = withContext(Dispatchers.Default) { songs.map(MediaItemMapper::toMediaItem) }
+            if (token != queueToken) return@launch
+            // F-06b：让点击那一帧先提交（播放页首次组合 / 转场），下一帧再下发 631 项队列。
+            // 这里**不能**用 withFrameNanos：controller 的作用域只有 Dispatchers.Main，
+            // 没有 Compose 的 MonotonicFrameClock，会直接抛异常导致点歌不出声。
+            // delay(16) 是等价的"至少让出一帧"，出声只晚 ≤1 帧（不可感知）。
+            delay(FRAME_YIELD_MS)
+            if (token != queueToken) return@launch
+            pendingMediaBuild = null
+            mediaController.setMediaItems(items, safeStart, 0L)
+            mediaController.prepare()
+            if (audioConfig.fadeOnPause && !muted) {
+                fadeFactor = 0f
+                applyVolume()
+            }
+            mediaController.play()
+            if (audioConfig.fadeOnPause && !muted) animateFadeTo(1f, AudioConfig.FADE_MS)
+            refreshReplayGain()
+            publish()
+        }
     }
+
+    /** 后台构造 MediaItem 的任务与代际号：新一代取代未完成的旧构造 */
+    private var pendingMediaBuild: Job? = null
+    private var queueToken = 0L
+
+    private suspend fun buildMediaItems(songs: List<Song>): List<MediaItem> =
+        withContext(Dispatchers.Default) { songs.map(MediaItemMapper::toMediaItem) }
 
     /**
      * 冷启动恢复：把队列建好、定位到上次那一首、跳到上次的位置，但**不自动播放**。
@@ -475,15 +670,33 @@ class PlaybackController(private val context: Context) {
      */
     fun restore(songs: List<Song>, startIndex: Int, positionMs: Long = 0L, listId: String? = null) {
         if (songs.isEmpty()) return
-        localSongs = songs
+        setLocalSongs(songs)
         activeListId = listId
-        val c = controller ?: return
+        val c = controller
+        if (c == null) {
+            // 冷启动时恢复请求可能比连接更早到达：同样排队，连上后补建队列，别把它丢掉
+            pendingRestore = PendingRestore(songs, startIndex, positionMs, listId)
+            connectIfNeeded()
+            Log.d(TAG, "restore() 时 MediaController 尚未就绪，已排队等连接后执行")
+            return
+        }
+        pendingRestore = null
         val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
-        c.setMediaItems(songs.map(MediaItemMapper::toMediaItem), safeIndex, positionMs.coerceAtLeast(0L))
-        c.playWhenReady = false
-        c.prepare()
-        refreshReplayGain()
-        publish()
+        val token = ++queueToken
+        pendingMediaBuild?.cancel()
+        pendingMediaBuild = scope.launch {
+            val items = withContext(Dispatchers.Default) { songs.map(MediaItemMapper::toMediaItem) }
+            if (token != queueToken) return@launch
+            // 与 play() 同理：冷启动恢复的 631 项队列不抢列表首帧的 deadline
+            delay(FRAME_YIELD_MS)
+            if (token != queueToken) return@launch
+            pendingMediaBuild = null
+            c.setMediaItems(items, safeIndex, positionMs.coerceAtLeast(0L))
+            c.playWhenReady = false
+            c.prepare()
+            refreshReplayGain()
+            publish()
+        }
     }
 
     /**
@@ -501,15 +714,31 @@ class PlaybackController(private val context: Context) {
         val shuffled = localSongs.shuffled()
         // 当前曲目若在打乱后的列表里，用它的新下标；找不到（理论上不会）就从头
         val newIndex = shuffled.indexOfFirst { it.id == currentId }.takeIf { it >= 0 } ?: 0
-        localSongs = shuffled
-        c.setMediaItems(shuffled.map(MediaItemMapper::toMediaItem), newIndex, currentPosition)
-        c.prepare()
-        if (wasPlaying) c.play()
+        setLocalSongs(shuffled)
+        // 打乱本身发生在主线程（队列顺序必须立刻定下来），MediaItem 构造与 setMediaItems
+        // 放在后台+主线程两段：这里直接在已有 scope 里做，避免阻塞点击事件
+        val token = ++queueToken
+        pendingMediaBuild?.cancel()
+        pendingMediaBuild = scope.launch {
+            val items = withContext(Dispatchers.Default) { shuffled.map(MediaItemMapper::toMediaItem) }
+            if (token != queueToken) return@launch
+            pendingMediaBuild = null
+            c.setMediaItems(items, newIndex, currentPosition)
+            c.prepare()
+            if (wasPlaying) c.play()
+            publish()
+        }
         publish()
     }
 
     fun togglePlayPause() {
-        val c = controller ?: return
+        val c = controller
+        if (c == null) {
+            // 连接未就绪时点播放键同样不能丢：排队等连接后执行（并主动重连）
+            runWhenConnected { togglePlayPause() }
+            connectIfNeeded()
+            return
+        }
         if (c.isPlaying) pauseWithFade() else playWithFade()
     }
 
@@ -527,25 +756,44 @@ class PlaybackController(private val context: Context) {
         val currentPosition = c.currentPosition.coerceAtLeast(0L)
         val wasPlaying = c.isPlaying
         val newIndex = songs.indexOfFirst { it.id == currentId }
-        localSongs = songs
+        setLocalSongs(songs)
         activeListId = listId
-        c.setMediaItems(
-            songs.map(MediaItemMapper::toMediaItem),
-            if (newIndex >= 0) newIndex else 0,
-            currentPosition
-        )
-        c.prepare()
-        if (wasPlaying && newIndex >= 0) c.play()
+        val token = ++queueToken
+        pendingMediaBuild?.cancel()
+        pendingMediaBuild = scope.launch {
+            val items = withContext(Dispatchers.Default) { songs.map(MediaItemMapper::toMediaItem) }
+            if (token != queueToken) return@launch
+            pendingMediaBuild = null
+            c.setMediaItems(items, if (newIndex >= 0) newIndex else 0, currentPosition)
+            c.prepare()
+            if (wasPlaying && newIndex >= 0) c.play()
+            publish()
+        }
         publish()
     }
 
-    fun next() = skipWithFade {
-        leaveReverseIfNeeded()
-        controller?.seekToNextMediaItem()
+    fun next() {
+        // 连接还没就绪时切歌同样不能丢：排队等连接建立后执行（与 play()/togglePlayPause() 一致）
+        if (controller == null) {
+            runWhenConnected { next() }
+            connectIfNeeded()
+            return
+        }
+        skipWithFade {
+            leaveReverseIfNeeded()
+            controller?.seekToNextMediaItem()
+        }
     }
-    fun previous() = skipWithFade {
-        leaveReverseIfNeeded()
-        controller?.seekToPreviousMediaItem()
+    fun previous() {
+        if (controller == null) {
+            runWhenConnected { previous() }
+            connectIfNeeded()
+            return
+        }
+        skipWithFade {
+            leaveReverseIfNeeded()
+            controller?.seekToPreviousMediaItem()
+        }
     }
 
     /**
@@ -674,7 +922,7 @@ class PlaybackController(private val context: Context) {
             reversePreparing = false
             if (file == null) {
                 publish()
-                Toast.makeText(context, R.string.reverse_failed, Toast.LENGTH_SHORT).show()
+                AppSnackbar.show(context, R.string.reverse_failed)
                 return@launch
             }
             // 生成期间用户可能已经切歌/换了队列，现场对不上就别硬上
@@ -711,17 +959,21 @@ class PlaybackController(private val context: Context) {
         reversing = false
         reverseSnapshot = null
         if (snapshot != null) {
-            localSongs = snapshot.songs
-            runCatching {
-                localSongs = snapshot.songs
-                c.setMediaItems(
-                    snapshot.songs.map(MediaItemMapper::toMediaItem),
-                    snapshot.index.coerceIn(0, snapshot.songs.lastIndex.coerceAtLeast(0)),
-                    mapped
-                )
-                c.repeatMode = snapshot.repeatMode
-                c.prepare()
-                if (wasPlaying) c.play()
+            setLocalSongs(snapshot.songs)
+            scope.launch {
+                runCatching {
+                    val items = withContext(Dispatchers.Default) {
+                        snapshot.songs.map(MediaItemMapper::toMediaItem)
+                    }
+                    c.setMediaItems(
+                        items,
+                        snapshot.index.coerceIn(0, snapshot.songs.lastIndex.coerceAtLeast(0)),
+                        mapped
+                    )
+                    c.repeatMode = snapshot.repeatMode
+                    c.prepare()
+                    if (wasPlaying) c.play()
+                }
             }
         }
         publish()
@@ -804,13 +1056,13 @@ class PlaybackController(private val context: Context) {
         val c = controller ?: return
         val index = c.currentMediaItemIndex
         c.addMediaItem(index + 1, MediaItemMapper.toMediaItem(song))
-        localSongs = localSongs.toMutableList().also { it.add(index + 1, song) }
+        setLocalSongs(localSongs.toMutableList().also { it.add(index + 1, song) })
         publish()
     }
 
     /** 用本地库按 mediaId 回查歌曲信息（MediaItem 只携带展示元数据） */
     fun snapshotSongs(songs: List<Song>) {
-        localSongs = songs
+        setLocalSongs(songs)
         publish()
         // 冷启动时队列先恢复、媒体库后扫描完，此时才拿得到 Song，需要补一次增益
         refreshReplayGain()
@@ -847,10 +1099,11 @@ class PlaybackController(private val context: Context) {
         return if (d > 0) (d - raw).coerceIn(0L, d) else 0L
     }
 
-    private fun publish() {        val c = controller ?: return
+    private fun publish() {
+        val c = controller ?: return
         val currentMediaId = c.currentMediaItem?.mediaId?.toLongOrNull()
         val index = if (currentMediaId != null) {
-            localSongs.indexOfFirst { it.id == currentMediaId }.takeIf { it >= 0 } ?: c.currentMediaItemIndex
+            localIndexById[currentMediaId] ?: c.currentMediaItemIndex
         } else {
             c.currentMediaItemIndex
         }
@@ -909,6 +1162,8 @@ class PlaybackController(private val context: Context) {
     suspend fun lastSongIdForList(listId: String): Long? = memory.lastSongIdFor(listId)
 
     private companion object {
+        private const val TAG = "PlaybackController"
+
         /** 增益下限：ReplayGain 极端值（-30dB）会把歌压到听不见，留个头 */
         const val MIN_GAIN = 0.05f
 
@@ -931,5 +1186,15 @@ class PlaybackController(private val context: Context) {
 
         /** A、B 两点至少差 1 秒，否则"循环"会变成卡在同一帧上的噪音 */
         const val MIN_AB_GAP_MS = 1_000L
+
+        /** 连接失败后的首次重连等待；之后按尝试次数线性退避，封顶 [CONNECT_RETRY_MAX_MS] */
+        const val CONNECT_RETRY_BASE_MS = 120L
+        const val CONNECT_RETRY_MAX_MS = 600L
+
+        /** 自动重连的最大尝试次数（约 4 秒）；仍失败则等用户下次播放操作时再唤醒 */
+        const val MAX_CONNECT_ATTEMPTS = 12
+
+        /** 队列下发前让出一帧：约一个 60Hz 帧，120Hz 上也不会超过 1 帧的感知 */
+        const val FRAME_YIELD_MS = 16L
     }
 }

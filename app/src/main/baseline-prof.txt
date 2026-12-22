@@ -1,0 +1,169 @@
+# RainMusic Baseline Profile（T-RND-04）
+#
+# 冷启动与常用路径的 AOT 预编译清单，由 AGP 打包进 assets/dexopt/baseline.prof。
+#
+# 上游参考工程（动效与界面标准/mochi-compose-0.3.0）的 baseline-prof.txt 全部指向
+# `Lui/feice/mochi/...` 包名，是对它自己的库做 profile——不是本项目代码，规则一条都命中
+# 不了，照搬只会把无效条目塞进最终 profile。所以这里按本项目真实包名重写。
+#
+# 规则用官方通配语法（`**` 匹配任意成员），不写手签签名：
+#   - 本项目的构建是 AGP 9 内置 Kotlin 编译，方法签名/合成 lambda 名与手写签名容易对不上，
+#     profgen 对"对不上的规则"是静默丢弃，写了也白写；
+#   - 通配类级规则对混淆后的 release 包同样生效，不受改名影响。
+# 正式版可以用 Macrobenchmark 采集真实启动路径覆盖本文件（报告 T-RND-04 ②），
+# 该流程要 androidTest 模块与设备，本轮不引入。
+
+# --- Compose 框架公共入口（版本无关的类级通配，覆盖冷启动首帧大部分框架代码） ---
+HLandroidx/compose/runtime/ComposerImpl;->**(**)**
+Landroidx/compose/runtime/ComposerImpl;
+Landroidx/compose/runtime/SlotTable;
+HLandroidx/compose/runtime/SnapshotStateKt;->**(**)**
+HLandroidx/compose/runtime/Recomposer;->**(**)**
+Landroidx/compose/runtime/Recomposer;
+HLandroidx/compose/runtime/LazyLayoutMeasureScope$*;->**(**)**
+HLandroidx/compose/ui/platform/AndroidComposeView;->**(**)**
+Landroidx/compose/ui/platform/AndroidComposeView;
+HLandroidx/compose/ui/node/NodeCoordinator;->**(**)**
+Landroidx/compose/ui/node/NodeCoordinator$*;
+HLandroidx/compose/ui/node/LayoutNode;->**(**)**
+Landroidx/compose/ui/node/LayoutNode;
+HLandroidx/compose/ui/graphics/layer/GraphicsLayer;->**(**)**
+Landroidx/compose/ui/graphics/layer/GraphicsLayer;
+HLandroidx/compose/ui/graphics/CanvasDrawScope;->**(**)**
+HLandroidx/compose/foundation/lazy/LazyListMeasureKt;->**(**)**
+HLandroidx/compose/foundation/lazy/LazyListState;->**(**)**
+Landroidx/compose/foundation/lazy/LazyListState;
+HLandroidx/compose/material3/MaterialThemeKt;->**(**)**
+HLandroidx/compose/ui/text/TextLayoutResult;->**(**)**
+Landroidx/compose/ui/text/TextLayoutResult;
+
+# --- 本项目：Application / 冷启动入口 ---
+HPLcom/xingsen/rainmusic/RainMusicApplication;->**(**)**
+Lcom/xingsen/rainmusic/RainMusicApplication;
+HPLcom/xingsen/rainmusic/MainActivity;->**(**)**
+Lcom/xingsen/rainmusic/MainActivity;
+HPLcom/xingsen/rainmusic/MainActivity$*;->**(**)**
+Lcom/xingsen/rainmusic/MainActivity$*;
+HPLcom/xingsen/rainmusic/ui/RainMusicAppKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/RainMusicAppKt;
+HLcom/xingsen/rainmusic/ui/RainMusicAppKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/RainMusicAppKt$*;
+HPLcom/xingsen/rainmusic/ui/AppScaffoldKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/AppScaffoldKt;
+HPLcom/xingsen/rainmusic/ui/AppScaffoldKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/AppScaffoldKt$*;
+HPLcom/xingsen/rainmusic/ui/BottomBarKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/BottomBarKt;
+HLcom/xingsen/rainmusic/ui/BottomBarKt$*;->**(**)**
+HPLcom/xingsen/rainmusic/ui/common/AppDialogKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/AppDialogKt;
+HLcom/xingsen/rainmusic/ui/common/AppDialogKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/AppDialogKt$*;
+HLcom/xingsen/rainmusic/ui/common/AppMenuKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/AppMenuKt;
+HLcom/xingsen/rainmusic/ui/common/AppMenuKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/AppMenuKt$*;
+HPLcom/xingsen/rainmusic/ui/common/SongRowKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/SongRowKt;
+HLcom/xingsen/rainmusic/ui/common/SongRowKt$*;->**(**)**
+HPLcom/xingsen/rainmusic/ui/common/TrackedLazyColumnKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/TrackedLazyColumnKt;
+HLcom/xingsen/rainmusic/ui/common/TrackedLazyColumnKt$*;->**(**)**
+HPLcom/xingsen/rainmusic/ui/library/SongListScreenKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/library/SongListScreenKt;
+HLcom/xingsen/rainmusic/ui/library/SongListScreenKt$*;->**(**)**
+HPLcom/xingsen/rainmusic/ui/library/AlbumListScreenKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/library/AlbumListScreenKt;
+HLcom/xingsen/rainmusic/ui/library/AlbumListScreenKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/library/AlbumListScreenKt$*;
+HLcom/xingsen/rainmusic/ui/library/ArtistListScreenKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/library/ArtistListScreenKt;
+HLcom/xingsen/rainmusic/ui/library/ArtistListScreenKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/library/ArtistListScreenKt$*;
+HPLcom/xingsen/rainmusic/ui/player/PlayerScreenKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/player/PlayerScreenKt;
+HLcom/xingsen/rainmusic/ui/player/PlayerScreenKt$*;->**(**)**
+HPLcom/xingsen/rainmusic/ui/player/LyricsStageKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/player/LyricsStageKt;
+HPLcom/xingsen/rainmusic/ui/settings/SettingsScreenKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/settings/SettingsScreenKt;
+HLcom/xingsen/rainmusic/ui/settings/SettingsScreenKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/settings/SettingsScreenKt$*;
+HPLcom/xingsen/rainmusic/viewmodel/LibraryViewModel;->**(**)**
+Lcom/xingsen/rainmusic/viewmodel/LibraryViewModel;
+Lcom/xingsen/rainmusic/viewmodel/LibraryViewModel$*;
+HPLcom/xingsen/rainmusic/data/SettingsRepository;->**(**)**
+Lcom/xingsen/rainmusic/data/SettingsRepository;
+Lcom/xingsen/rainmusic/data/SettingsRepository$*;
+HPLcom/xingsen/rainmusic/data/MediaStoreRepository;->**(**)**
+Lcom/xingsen/rainmusic/data/MediaStoreRepository;
+HPLcom/xingsen/rainmusic/data/FolderSongScanner;->**(**)**
+Lcom/xingsen/rainmusic/data/FolderSongScanner;
+Lcom/xingsen/rainmusic/data/model/Song;
+Lcom/xingsen/rainmusic/data/model/Song$*;
+Lcom/xingsen/rainmusic/data/model/Album;
+Lcom/xingsen/rainmusic/data/model/Artist;
+HPLcom/xingsen/rainmusic/playback/PlaybackController;->**(**)**
+Lcom/xingsen/rainmusic/playback/PlaybackController;
+HLcom/xingsen/rainmusic/playback/MusicService;->**(**)**
+Lcom/xingsen/rainmusic/playback/MusicService;
+# 注：data/ShortcutPublisher 在 release dex 里没有类本体（mapping 记为 R8$$REMOVED$$CLASS$$694，
+#     R8 判为未使用整类移除），规则永远不可能命中，已删除；若将来快捷键发布重新可达，需加回。
+
+# --- 液态玻璃引擎（每帧绘制期真正在跑的重活） ---
+HPLcom/xingsen/rainmusic/ui/glass/engine/LiquidGlassNode;->**(**)**
+Lcom/xingsen/rainmusic/ui/glass/engine/LiquidGlassNode;
+HLcom/xingsen/rainmusic/ui/glass/engine/LiquidGlassNode$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/glass/engine/LiquidGlassNode$*;
+HLcom/xingsen/rainmusic/ui/glass/engine/LiquidNodeKt$*;->**(**)**
+HLcom/xingsen/rainmusic/ui/glass/engine/GlassBodyKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/glass/engine/GlassBodyKt;
+HPLcom/xingsen/rainmusic/ui/glass/engine/LiquidPressFrame;->**(**)**
+Lcom/xingsen/rainmusic/ui/glass/engine/LiquidPressFrame;
+# 注：GlassFlexSpec / GlassFlexTarget / LiquidTrack 在 release dex 里没有类本体（R8 已内联进调用方），
+#     三条规则永远不可能命中，已删除。三者在源码里仍存在（GlassFlex.kt:25 / GlassFlex.kt:54 /
+#     LiquidTracks.kt:9），若将来 R8 保留它们，需要把这三条加回来。
+HPLcom/xingsen/rainmusic/ui/glass/GlassMotion;->**(**)**
+Lcom/xingsen/rainmusic/ui/glass/GlassMotion;
+HPLcom/xingsen/rainmusic/ui/glass/GlassMotionKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/glass/GlassMotionKt;
+HPLcom/xingsen/rainmusic/ui/glass/GlassScroll;->**(**)**
+HLcom/xingsen/rainmusic/ui/common/GlassSurfaceKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/GlassSurfaceKt;
+HLcom/xingsen/rainmusic/ui/common/GlassSurfaceKt$*;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/GlassSurfaceKt$*;
+HPLcom/xingsen/rainmusic/ui/theme/ThemeKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/theme/ThemeKt;
+Lcom/xingsen/rainmusic/ui/theme/ThemeKt$*;
+Lcom/xingsen/rainmusic/ui/theme/GlassTierSpec;
+HPLcom/xingsen/rainmusic/ui/common/agsl/AgslKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/agsl/AgslKt;
+HPLcom/xingsen/rainmusic/ui/common/agsl/AgslPass;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/agsl/AgslPass;
+HPLcom/xingsen/rainmusic/ui/common/agsl/AgslBrushPass;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/agsl/AgslBrushPass;
+Lcom/xingsen/rainmusic/ui/common/agsl/AgslPrograms;
+Lcom/xingsen/rainmusic/ui/common/agsl/AgslProgramSpec;
+Lcom/xingsen/rainmusic/ui/common/agsl/AgslWarmup;
+HPLcom/xingsen/rainmusic/ui/common/CoverBackdropKt;->**(**)**
+Lcom/xingsen/rainmusic/ui/common/CoverBackdropKt;
+Lcom/xingsen/rainmusic/ui/common/CoverBackdropKt$*;
+
+# --- 首屏数据与图片 / 播放器初始化 ---
+Lio/coil/ImageLoader;
+Lio/coil/RealImageLoader;
+Lio/coil/request/ImageRequest;
+HLio/coil/compose/AsyncImageKt;->**(**)**
+Lcoil3/ImageLoader;
+HLcoil3/compose/AsyncImageKt;->**(**)**
+HPLandroidx/media3/session/MediaSessionService;->**(**)**
+Landroidx/media3/session/MediaSessionService;
+HPLandroidx/media3/session/MediaController;->**(**)**
+Landroidx/media3/session/MediaController;
+Landroidx/media3/exoplayer/ExoPlayerImpl;
+Landroidx/media3/exoplayer/ExoPlayerImpl$*;
+Landroidx/media3/common/MediaItem;
+Landroidx/media3/common/MediaMetadata;
+Landroidx/datastore/core/DataStore;
+Landroidx/datastore/preferences/core/PreferenceDataStore;
+Landroidx/datastore/preferences/core/PreferenceDataStoreFactory;

@@ -12,6 +12,7 @@
     <string name="settings_coming_soon_group_hint">Os itens em cinza estarão disponíveis em versões futuras</string>
     <string name="settings_about">Sobre</string>
     <string name="action_confirm">OK</string>
+    <string name="action_language_confirm">Confirmar</string>
     <string name="search_hint">Buscar</string>
     <string name="search_prompt">Buscar música local</string>
     <string name="settings_haptic">Feedback háptico</string>
@@ -48,7 +49,7 @@
     <string name="album_songs">Músicas</string>
     <string name="album_total_duration">Duração total</string>
     <string name="album_release_year">Ano de lançamento</string>
-    <string name="no_lyrics">Sem letra local</string>
+    <string name="no_lyrics">Sem letra</string>
     <string name="no_playing_song">Sem música</string>
     <string name="no_artist_name">Artista</string>
     <string name="action_shuffle">Aleatório</string>
@@ -77,7 +78,6 @@
     <string name="songinfo_bit_depth">Profundidade de bits</string>
     <string name="songinfo_size">Tamanho</string>
     <string name="songinfo_format">Formato</string>
-    <string name="date_pattern">%1$d/%2$d/%3$d</string>
     <string name="permissions_title">Permissões e uso</string>
     <string name="permission_go_settings">Ir para configurações do sistema</string>
     <string name="permission_required"> (obrigatória)</string>
@@ -113,4 +113,21 @@
     <string name="reverse_off">Reprodução inversa desativada</string>
     <string name="reverse_preparing">Preparando a reprodução inversa…</string>
     <string name="reverse_failed">Não é possível reproduzir ao contrário: codec não suportado</string>
+    <string name="sort_by_file_size">Tamanho do arquivo</string>
+    <string name="sort_by_duration">Duração</string>
+    <string name="sort_by_play_count">Reproduções</string>
+    <string name="sort_by_custom">Personalizado</string>
+    <string name="sort_ascending">Crescente</string>
+    <string name="sort_descending">Decrescente</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Data de lançamento</string>
+    <string name="more_actions_order_title">Ordem de «Mais ações»</string>
+    <string name="more_actions_order_hint">Segure o ícone de menu à direita para reordenar. Arraste para baixo para ocultar ↓</string>
+    <string name="more_actions_order_all_shown">Todas as ações estão visíveis</string>
+    <string name="more_actions_order_keep_one">Mantenha pelo menos uma ação, senão «Mais ações» ficaria vazio</string>
+    <string name="more_actions_order_footer">O loop A-B (na reprodução inversa) e «Remover desta lista» aparecem automaticamente.</string>
+    <string name="artist_short">Artista</string>
+    <string name="album_short">Álbum</string>
+
+    <string name="index_bar">Letter index</string>
 </resources>

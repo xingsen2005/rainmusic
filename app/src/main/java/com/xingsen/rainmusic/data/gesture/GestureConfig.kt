@@ -29,8 +29,19 @@ enum class GestureId(
 ) {
     SWIPE_UP("swipe_up", R.string.gesture_swipe_up, GestureScope.PLAYER),
     SWIPE_DOWN("swipe_down", R.string.gesture_swipe_down, GestureScope.PLAYER),
-    SWIPE_LEFT("swipe_left", R.string.gesture_swipe_left, GestureScope.PLAYER),
-    SWIPE_RIGHT("swipe_right", R.string.gesture_swipe_right, GestureScope.PLAYER),
+
+    /**
+     * 双指下滑：**列表页专用**。
+     *
+     * 单指下滑在列表上是滚动，把多选绑在单指上等于要用户放弃滚动；
+     * 双指是列表页唯一还空着的输入通道，代价是发现性差——所以它默认是「什么都不做」，
+     * 只在设置页里作为一个可选项存在。
+     */
+    TWO_FINGER_SWIPE_DOWN(
+        "two_finger_swipe_down",
+        R.string.gesture_two_finger_swipe_down,
+        GestureScope.LIST
+    ),
     TAP_COVER("tap_cover", R.string.gesture_tap_cover, GestureScope.PLAYER),
     DOUBLE_TAP_TOP("double_tap_top", R.string.gesture_double_tap_top, GestureScope.LIST),
     LONG_PRESS_PROGRESS("long_press_progress", R.string.gesture_long_press_progress, GestureScope.PLAYER),
@@ -45,6 +56,8 @@ enum class GestureId(
         LONG_PRESS_PROGRESS -> listOf(GestureAction.FINE_SEEK, GestureAction.NONE)
         // 列表页没有播放上下文，只保留滚动相关
         DOUBLE_TAP_TOP -> listOf(GestureAction.SCROLL_TOP, GestureAction.NONE)
+        // 双指下滑是列表页唯一能承载"多选"的通道，其余动作在这里都无从谈起
+        TWO_FINGER_SWIPE_DOWN -> listOf(GestureAction.MULTI_SELECT, GestureAction.NONE)
         SHAKE -> listOf(
             GestureAction.PREVIOUS,
             GestureAction.NEXT,
@@ -74,14 +87,17 @@ enum class GestureId(
         /**
          * 原型「手势控制」页的默认绑定。
          *
-         * 上滑 = 下一曲、下滑 = 上一曲：与列表的"内容向上滑 → 往后翻"同向，
-         * 也与大多数播放器的封面切换方向一致（往上甩是"换下一张"）。
+         * 上下滑默认都是「什么都不做」：这两种手势与列表滚动、歌词拖动天然抢事件，
+         * 用户不主动配置就不该改变默认行为。
+         *
+         * 左滑 / 右滑**不再是可配置手势**：横滑在应用里只有一对固定语义——
+         * 播放页左滑进歌词页、歌词页右滑回播放页，因此不出现在这张表里。
          */
         fun defaults(): Map<GestureId, GestureAction> = mapOf(
-            SWIPE_UP to GestureAction.NEXT,
-            SWIPE_DOWN to GestureAction.PREVIOUS,
-            SWIPE_LEFT to GestureAction.NONE,
-            SWIPE_RIGHT to GestureAction.NONE,
+            SWIPE_UP to GestureAction.NONE,
+            SWIPE_DOWN to GestureAction.NONE,
+            // 默认不绑：双指手势发现性差，不该在用户没主动配置时就改变列表行为
+            TWO_FINGER_SWIPE_DOWN to GestureAction.NONE,
             TAP_COVER to GestureAction.SHOW_LYRICS,
             DOUBLE_TAP_TOP to GestureAction.SCROLL_TOP,
             LONG_PRESS_PROGRESS to GestureAction.FINE_SEEK,
@@ -111,6 +127,9 @@ enum class GestureAction(@get:StringRes val labelRes: Int) {
     /** 毫秒级调整：长按进度条后进入相对拖动，50ms / dp */
     FINE_SEEK(R.string.gesture_action_fine_seek),
     RANDOM_NEXT(R.string.gesture_action_random_next),
+
+    /** 进入多选（仅列表页） */
+    MULTI_SELECT(R.string.gesture_action_multi_select),
     NONE(R.string.gesture_action_none);
 
     companion object {

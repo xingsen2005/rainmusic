@@ -38,6 +38,7 @@
     <string name="restore_default_title">Восстановить настройки по умолчанию</string>
     <string name="restore_default_message">Тема, сортировка и другие настройки будут сброшены. Избранное и музыкальные файлы не удалятся.</string>
     <string name="action_confirm">ОК</string>
+    <string name="action_language_confirm">Подтвердить</string>
     <string name="action_cancel">Отмена</string>
     <string name="action_selected">Выбрано</string>
     <string name="about_version">Версия: %1$s</string>
@@ -50,8 +51,7 @@
     <string name="license_no_browser">Нет приложения для открытия веб-страниц</string>
     <string name="gesture_swipe_up">Свайп вверх</string>
     <string name="gesture_swipe_down">Свайп вниз</string>
-    <string name="gesture_swipe_left">Свайп влево</string>
-    <string name="gesture_swipe_right">Свайп вправо</string>
+    <string name="gesture_two_finger_swipe_down">Двумя пальцами вниз</string>
     <string name="gesture_tap_cover">Нажмите на обложку</string>
     <string name="gesture_double_tap_top">Двойное нажатие в верхней области</string>
     <string name="gesture_long_press_progress">Долгое нажатие на ползунок перемотки</string>
@@ -68,6 +68,7 @@
     <string name="gesture_action_scroll_top">Наверх списка</string>
     <string name="gesture_action_fine_seek">Точная настройка до миллисекунд</string>
     <string name="gesture_action_random_next">Случайная следующая песня</string>
+    <string name="gesture_action_multi_select">Множественный выбор</string>
     <string name="gesture_action_none">Ничего не делать</string>
     <string name="gesture_pick_action">Выберите действие</string>
     <string name="gesture_scope_player">Остальные жесты работают только на экране воспроизведения</string>
@@ -90,6 +91,15 @@
     <string name="theme_mode_pick">Выберите оформление</string>
     <string name="ui_motion">Расширенная анимация</string>
     <string name="ui_disabled_hint">Серые пункты будут доступны в следующих версиях</string>
+    <string name="visual_animation_label">Эффекты анимации</string>
+    <string name="visual_material_label">Эффекты материала</string>
+    <string name="visual_material_demo">Предпросмотр эффекта материала</string>
+    <string name="visual_level_off">Выкл.</string>
+    <string name="visual_level_less">Меньше</string>
+    <string name="visual_level_balanced">Баланс</string>
+    <string name="visual_level_more">Больше</string>
+    <string name="visual_level_extreme">Максимум</string>
+    <string name="visual_effects_hint">Визуальные эффекты добавляют жидкое стекло и нелинейную анимацию на главный экран, нижнюю панель, фоны и виджеты. Начиная с «Баланс» расходуется больше ресурсов.</string>
     <string name="settings_quick_buttons">Быстрые кнопки</string>
     <string name="quick_buttons_enable">Включить боковые быстрые кнопки</string>
     <string name="quick_buttons_left">Слева</string>
@@ -131,7 +141,7 @@
     <string name="permission_required_list">Обязательные: %1$s.</string>
     <string name="permission_optional_list">Необязательные: %1$s — отказ отключает только связанную функцию.</string>
     <string name="permission_service_note">%1$s — разрешения системных служб, предоставляются автоматически при установке и не используются для доступа к контактам, фото, геолокации или другим личным данным.</string>
-    <string name="permission_privacy_note">Приложение не запрашивает INTERNET и запись в хранилище. Сканирование библиотеки, воспроизведение и чтение текста песен выполняются полностью на устройстве; данные не передаются, рекламных и аналитических компонентов нет.</string>
+    <string name="permission_privacy_note">Приложение запрашивает только разрешения, необходимые для воспроизведения, показа текстов и управления воспроизведением. Сканирование библиотеки, воспроизведение и чтение текстов выполняются на устройстве; эта версия не использует сеть, не передаёт данные и не содержит рекламы и аналитики.</string>
     <string name="permission_revoke_note">Вы можете отозвать эти разрешения в системных настройках в любой момент. Если отозвать доступ к музыке, библиотека станет пустой, но приложение будет открываться нормально.</string>
     <string name="settings_restored">Настройки по умолчанию восстановлены</string>
     <string name="shortcuts_title">Быстрые действия</string>
@@ -241,6 +251,7 @@
     <string name="action_play">Воспроизвести</string>
     <string name="action_more">Другие действия</string>
     <string name="action_search">Поиск</string>
+    <string name="action_multi_select">Выбрать</string>
     <string name="action_sort">Сортировка</string>
     <string name="action_grid_view">Сетка</string>
     <string name="action_list_view">Список</string>
@@ -262,7 +273,7 @@
     <string name="album_songs">Песни</string>
     <string name="album_total_duration">Общая длительность</string>
     <string name="album_release_year">Год выпуска</string>
-    <string name="no_lyrics">Нет локального текста песни</string>
+    <string name="no_lyrics">Нет текста</string>
     <string name="no_playing_song">Нет песни</string>
     <string name="no_artist_name">Исполнитель</string>
     <string name="action_shuffle">Перемешать</string>
@@ -284,6 +295,7 @@
     <string name="songinfo_title">Название</string>
     <string name="songinfo_artist">Исполнитель</string>
     <string name="songinfo_album">Альбом</string>
+    <string name="songinfo_genre">Жанр</string>
     <string name="songinfo_created">Дата добавления</string>
     <string name="songinfo_duration">Длительность</string>
     <string name="songinfo_bitrate">Битрейт</string>
@@ -291,7 +303,6 @@
     <string name="songinfo_bit_depth">Разрядность</string>
     <string name="songinfo_size">Размер</string>
     <string name="songinfo_format">Формат</string>
-    <string name="date_pattern">%1$d.%2$d.%3$d</string>
     <string name="permissions_title">Разрешения и их использование</string>
     <string name="permission_go_settings">Открыть системные настройки</string>
     <string name="permission_required"> (обязательно)</string>
@@ -339,4 +350,58 @@
     <string name="reverse_off">Обратное воспроизведение выкл.</string>
     <string name="reverse_preparing">Подготовка обратного воспроизведения…</string>
     <string name="reverse_failed">Нельзя воспроизвести эту песню в обратном порядке: кодек не поддерживается</string>
+    <string name="sort_by_file_size">Размер файла</string>
+    <string name="sort_by_duration">Длительность</string>
+    <string name="sort_by_play_count">Прослушивания</string>
+    <string name="sort_by_custom">Свой порядок</string>
+    <string name="sort_ascending">По возрастанию</string>
+    <string name="sort_descending">По убыванию</string>
+    <string name="value_unknown">—</string>
+    <string name="songinfo_release_year">Дата выхода</string>
+    <string name="more_actions_order_title">Порядок «Других действий»</string>
+    <string name="more_actions_order_hint">Удерживайте значок меню справа, чтобы изменить порядок. Перетащите вниз, чтобы скрыть ↓</string>
+    <string name="more_actions_order_all_shown">Все действия показаны</string>
+    <string name="more_actions_order_keep_one">Должно остаться хотя бы одно действие, иначе меню будет пустым</string>
+    <string name="more_actions_order_footer">Цикл A-B (при обратном воспроизведении) и «Убрать из этого списка» появляются автоматически.</string>
+    <string name="artist_short">Исполнитель</string>
+    <string name="album_short">Альбом</string>
+    <string name="songinfo_edit_metadata">Изменить метаданные</string>
+    <string name="edit_meta_scope_note">Можно изменить только текстовые теги и обложку</string>
+    <string name="edit_meta_unsupported">Этот формат не поддерживает запись тегов: %1$s</string>
+    <string name="edit_meta_cover">Обложка</string>
+    <string name="edit_meta_cover_change">Сменить обложку</string>
+    <string name="edit_meta_cover_clear">Удалить обложку</string>
+    <string name="edit_meta_readonly">Следующие данные определяются кодированием звука и не могут быть изменены</string>
+    <string name="edit_meta_save">Сохранить</string>
+    <string name="edit_meta_saving">Запись…</string>
+    <string name="edit_meta_done">Метаданные сохранены</string>
+    <string name="edit_meta_failed">Ошибка записи: %1$s</string>
+    <string name="edit_meta_verify_failed">Проверка записи не удалась, исходный файл не изменён</string>
+    <string name="edit_meta_year">Год выпуска</string>
+    <string name="edit_meta_year_invalid">Год должен состоять из 4 цифр</string>
+    <string name="edit_meta_cover_failed">Не удалось прочитать изображение</string>
+    <string name="edit_meta_consent_needed">Для изменения этого файла нужен системный доступ</string>
+
+    <!-- 额外权限申请与声明 -->
+    <string name="settings_extra_permissions">Дополнительные разрешения</string>
+    <string name="extra_network_title">Сеть</string>
+    <string name="extra_network_purpose">Подключается к интернету для сопоставления метаданных и поиска текстов песен. Если отключить, приложение станет полностью локальным плеером, а все функции с доступом в интернет будут недоступны.</string>
+    <string name="extra_all_files_title">Доступ ко всем файлам</string>
+    <string name="extra_all_files_purpose">Читает музыкальную библиотеку и сопоставляет локальные тексты. Если отключить, тексты песен не будут отображаться, а библиотека вернётся к разрешению «Музыка и аудио».</string>
+    <string name="extra_permissions_note">Отказ от этих разрешений не нарушает основные функции.</string>
+    <string name="permission_group_network">Подключение к интернету</string>
+    <string name="permission_purpose_network">Приложение может подключаться к интернету (обычное разрешение, действует после установки). В этой версии нет онлайн-функций; фактическое подключение определяется переключателем «Сеть» на странице дополнительных разрешений.</string>
+    <string name="permission_group_motion">Движение и ориентация устройства</string>
+    <string name="permission_purpose_motion">Определяет движение устройства для жеста «встряхнуть телефон»; без разрешения жест ничего не делает.</string>
+    <string name="extra_notification_purpose">Показывает панель воспроизведения в системном уведомлении; если отключено, воспроизведением можно управлять только в приложении.</string>
+    <string name="extra_motion_title">Движение и ориентация устройства</string>
+    <string name="extra_motion_purpose">Определяет действие жеста «встряхнуть телефон»; если отключено, встряхивание ничего не запускает.</string>
+    <string name="extra_permissions_start">Начать</string>
+    <string name="first_launch_welcome">Добро пожаловать в RainMusic</string>
+    <string name="first_launch_next">Далее</string>
+    <string name="online_lyrics_coming">Поиск текстов онлайн появится позже</string>
+    <string name="permission_group_all_files">Доступ ко всем файлам</string>
+    <string name="permission_purpose_all_files">Читает файлы текстов .lrc рядом с аудиофайлами. Без этого разрешения тексты недоступны.</string>
+
+    <string name="index_bar">Letter index</string>
 </resources>

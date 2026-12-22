@@ -14,9 +14,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.rememberAppSheetState
 import com.xingsen.rainmusic.R
 import com.xingsen.rainmusic.data.AudioCapabilities
 import com.xingsen.rainmusic.data.AudioConfig
@@ -73,12 +73,9 @@ fun AudioSettingsScreen(
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.settings_audio), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                top = 4.dp,
-                bottom = LocalBottomInset.current + 8.dp
-            )
+            contentPadding = androidx.compose.foundation.layout.PaddingValues( top = 4.dp, bottom = LocalBottomInset.current + 8.dp )
         ) {
             item {
                 UiCard {
@@ -172,7 +169,7 @@ private fun AudioPickerSheet(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberAppSheetState()
     GlassSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState

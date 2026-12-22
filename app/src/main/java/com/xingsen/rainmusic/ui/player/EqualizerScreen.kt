@@ -1,6 +1,5 @@
 package com.xingsen.rainmusic.ui.player
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -36,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.ui.common.AppSnackbar
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.FloatingSurface
 import com.xingsen.rainmusic.ui.settings.SettingsTopBar
@@ -83,7 +83,7 @@ fun EqualizerScreen(
                     .weight(1f)
                     .height(48.dp)
                     .clickable {
-                        Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show()
+                        AppSnackbar.show(context, comingSoon)
                     },
                 shape = RoundedCornerShape(Radius.button),
                 shadow = Elevation.card
@@ -115,7 +115,7 @@ fun EqualizerScreen(
                 modifier = Modifier
                     .size(48.dp)
                     .clickable {
-                        Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show()
+                        AppSnackbar.show(context, comingSoon)
                     },
                 shape = CircleShape,
                 shadow = Elevation.card
@@ -186,7 +186,7 @@ fun EqualizerScreen(
                 text = stringResource(R.string.equalizer_apply),
                 background = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                onClick = { Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show() }
+                onClick = { AppSnackbar.show(context, comingSoon) }
             )
             Spacer(Modifier.height(10.dp))
             PillButton(
@@ -195,7 +195,7 @@ fun EqualizerScreen(
                 // surface（卡片色）在两个主题下都比页面亮一档，才是稳定的"次级按钮"。
                 background = MaterialTheme.colorScheme.surface,
                 contentColor = Danger,
-                onClick = { Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show() }
+                onClick = { AppSnackbar.show(context, comingSoon) }
             )
         }
     }

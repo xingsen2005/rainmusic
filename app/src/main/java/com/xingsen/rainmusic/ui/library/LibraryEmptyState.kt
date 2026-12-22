@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xingsen.rainmusic.R
+import com.xingsen.rainmusic.ui.common.AppButton
+import com.xingsen.rainmusic.ui.common.AppButtonVariant
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.EmptyState
 
@@ -44,15 +46,11 @@ fun LibraryEmptyState(
             action = {
                 // 主色实心按钮：这是空屏上唯一可做的事，tonal 底色与页面底色太接近，
                 // 在浅色主题下几乎看不出边界
-                Button(
-                    onClick = onOpenMediaSource,
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.media_source_open_settings),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
+                AppButton(
+                    text = stringResource(R.string.media_source_open_settings),
+                    variant = AppButtonVariant.Primary,
+                    onClick = onOpenMediaSource
+                )
             }
         )
     }

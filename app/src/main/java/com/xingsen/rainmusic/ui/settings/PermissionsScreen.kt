@@ -6,11 +6,15 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,7 +53,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.xingsen.rainmusic.data.permission.PermissionRegistry
 import com.xingsen.rainmusic.data.permission.PermissionRow
 import com.xingsen.rainmusic.ui.AppIcons
+import com.xingsen.rainmusic.ui.common.AppButton
+import com.xingsen.rainmusic.ui.common.AppButtonVariant
 import com.xingsen.rainmusic.ui.common.FloatingSurface
+import com.xingsen.rainmusic.ui.common.GlassBackButton
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.backButtonAnchor
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.theme.ConfirmText
 import com.xingsen.rainmusic.ui.theme.Radius
@@ -56,6 +66,7 @@ import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
 import com.xingsen.rainmusic.ui.theme.WarningText
 import com.xingsen.rainmusic.ui.theme.Elevation
+import com.xingsen.rainmusic.ui.theme.Motion
 
 private val GrantedColor = ConfirmText
 // 原 #E07C24 对白底仅 2.6:1，小字号几乎看不清；改用更深的琥珀色
@@ -94,12 +105,9 @@ fun PermissionsScreen(
     Column(modifier = modifier.fillMaxSize()) {
         SettingsTopBar(title = stringResource(R.string.permissions_title), onBack = onBack)
 
-        LazyColumn(
+        TrackedLazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = 4.dp,
-                bottom = LocalBottomInset.current + 8.dp
-            )
+            contentPadding = PaddingValues( top = 4.dp, bottom = LocalBottomInset.current + 8.dp )
         ) {
             item {
                 FloatingSurface(
@@ -134,20 +142,13 @@ fun PermissionsScreen(
             }
 
             item {
-                Button(
+                AppButton(
+                    text = stringResource(R.string.permission_go_settings),
+                    variant = AppButtonVariant.Primary,
+                    fillWidth = true,
                     onClick = { openAppSettings(context) },
-                    shape = RoundedCornerShape(Radius.button),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Space.gutter, vertical = 10.dp)
-                        .height(Size.buttonHeight)
-                ) {
-                    Text(
-                        text = stringResource(R.string.permission_go_settings),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
+                    modifier = Modifier.padding(horizontal = Space.gutter, vertical = 10.dp)
+                )
             }
 
             item {
@@ -242,7 +243,20 @@ private fun StatusBadge(granted: Boolean) {
 fun SettingsTopBar(
     title: String,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * 首次启动的「额外权限声明」是整页拦截，没有"上一级"可退：
+     * 画出返回箭头会让用户去点一个没有反应的按钮（点了就退出应用更糟）。
+     */
+    showBack: Boolean = true,
+    /**
+     * 右上角动作槽（§23.20 的主题入口就挂这里）。
+     *
+     * 做成槽位而不是为每个页面各写一个顶栏：顶栏是全项目 15 处共用的结构，
+     * 右侧要放东西时**每处都自己塞**的话，很快就会变成"有的页面有、有的没有"。
+     * 这里只开一个口子，具体放什么由调用方决定。
+     */
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier
@@ -250,27 +264,14 @@ fun SettingsTopBar(
             .padding(start = 12.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 视觉是 40dp 圆钮，但点击区扩到 48dp（触控目标下限），图标仍居中
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center
-        ) {
-            FloatingSurface(
-                modifier = Modifier.size(Size.backButton),
-                shape = CircleShape,
-                shadow = Elevation.card
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.back,
-                        contentDescription = stringResource(R.string.action_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(Size.iconSmall)
-                    )
-                }
-            }
+        // 视觉是 40dp 圆钮，但点击区扩到 48dp（触控目标下限），图标仍居中。
+        //
+        // 按压反馈走"光学件变亮 + 去霜 + 轻微收缩"，不用 M3 涟漪：涟漪是实心色块，
+        // 压在磨砂玻璃上会显脏（两种材质语言打架）。
+        // **实现只有一份**：`GlassBackButton`（设置页 15 处 + 资料库 4 页共用）。
+        // 原来这里自己写了一套 0.92 的，与 §18 裁定的 0.94 不一致，已随抽取一并统一。
+        if (showBack) {
+            GlassBackButton(onClick = onBack)
         }
         Text(
             text = title,
@@ -280,6 +281,7 @@ fun SettingsTopBar(
                 .padding(start = 10.dp)
                 .weight(1f)
         )
+        actions()
     }
 }
 

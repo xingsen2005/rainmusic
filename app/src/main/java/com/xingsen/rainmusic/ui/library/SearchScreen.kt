@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,10 +37,13 @@ import com.xingsen.rainmusic.data.model.Song
 import com.xingsen.rainmusic.playback.PlaybackController
 import com.xingsen.rainmusic.ui.AppIcons
 import com.xingsen.rainmusic.ui.common.ArtistRow
+import com.xingsen.rainmusic.ui.common.GlassBackButton
 import com.xingsen.rainmusic.ui.common.EmptyState
 import com.xingsen.rainmusic.ui.common.LocalBottomInset
 import com.xingsen.rainmusic.ui.common.SearchBar
 import com.xingsen.rainmusic.ui.common.SongRow
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
+import com.xingsen.rainmusic.ui.common.TrackedLazyColumn
 import com.xingsen.rainmusic.ui.theme.Radius
 import com.xingsen.rainmusic.ui.theme.Size
 import com.xingsen.rainmusic.ui.theme.Space
@@ -82,8 +86,13 @@ fun SearchScreen(
         else artists.filter { it.name.contains(keyword, true) }
     }
     val hasResult = matchedSongs.isNotEmpty() || matchedAlbums.isNotEmpty() || matchedArtists.isNotEmpty()
-    val queue by controller.queue.collectAsStateWithLifecycle()
-    val playingId = queue.currentSong()?.id
+    val queueState = controller.queue.collectAsStateWithLifecycle()
+    // 只投影出 playingId / isPlaying：播放中 queue 每 500ms 更新（positionMs），
+    // 直接订阅整份快照会让整页 + 每行跟着重组（见 SongListScreen 同款注释）。
+    val playingIdState = remember { derivedStateOf { queueState.value.currentSong()?.id } }
+    val playingId = playingIdState.value
+    val audioPlayingState = remember { derivedStateOf { queueState.value.isPlaying } }
+    val audioPlaying = audioPlayingState.value
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -92,23 +101,8 @@ fun SearchScreen(
                 .padding(start = 12.dp, end = Space.gutter, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 原型：白色圆形返回按钮
-            com.xingsen.rainmusic.ui.common.FloatingSurface(
-                modifier = Modifier
-                    .size(Size.backButton)
-                    .clickable(onClick = onBack),
-                shape = androidx.compose.foundation.shape.CircleShape,
-                shadow = Elevation.card
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.back,
-                        contentDescription = stringResource(R.string.action_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(Size.iconSmall)
-                    )
-                }
-            }
+            // 原型：白色圆形返回按钮。按压 / 材质统一走 GlassBackButton
+            GlassBackButton(onClick = onBack)
             Spacer(Modifier.width(10.dp))
             SearchBar(query = query, onQueryChange = { query = it }, modifier = Modifier.weight(1f))
         }
@@ -129,32 +123,32 @@ fun SearchScreen(
                 topAligned = true
             )
         } else {
-            LazyColumn(
+            TrackedLazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = LocalBottomInset.current + 8.dp)
             ) {
                 if (matchedSongs.isNotEmpty()) {
                     item { SectionTitle(stringResource(R.string.section_songs)) }
-                    items(matchedSongs, key = { it.id }) { song ->
+                    items(matchedSongs, key = { it.id }, contentType = { 0 }) { song ->
                         SongRow(
                             song = song,
                             onClick = { controller.play(matchedSongs, matchedSongs.indexOf(song)) },
                             onMoreClick = { onSongMore(song) },
                             isPlaying = song.id == playingId,
                             // 暂停时跳动条要停：isPlaying 表示"当前是这一首"，不是"正在出声"
-                            audioActive = queue.isPlaying,
+                            audioActive = audioPlaying,
                         )
                     }
                 }
                 if (matchedAlbums.isNotEmpty()) {
                     item { SectionTitle(stringResource(R.string.section_albums)) }
-                    items(matchedAlbums, key = { "album-${it.id}" }) { album ->
+                    items(matchedAlbums, key = { "album-${it.id}" }, contentType = { 1 }) { album ->
                         AlbumResultRow(album = album, onClick = { onAlbumClick(album) })
                     }
                 }
                 if (matchedArtists.isNotEmpty()) {
                     item { SectionTitle(stringResource(R.string.section_artists)) }
-                    items(matchedArtists, key = { "artist-${it.id}" }) { artist ->
+                    items(matchedArtists, key = { "artist-${it.id}" }, contentType = { 2 }) { artist ->
                         ArtistRow(artist = artist, onClick = { onArtistClick(artist) })
                     }
                 }
